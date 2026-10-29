@@ -18,7 +18,7 @@ Group 5. Each member adds their own row, in their own commit.
 
 | Name | GitHub | Role |
 |---|---|---|
-| Dhia Ben Cheikh | | |
+| Dhia Ben Cheikh | [@dhiabencheikh](https://github.com/dhiabencheikh) | |
 | | | |
 | | | |
 | | | |

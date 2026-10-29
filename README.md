@@ -14,9 +14,11 @@ the end of the course it holds the platform your group defends orally:
 
 ## Team
 
+Group 5. Each member adds their own row, in their own commit.
+
 | Name | GitHub | Role |
 |---|---|---|
-| | | |
+| Dhia Ben Cheikh | | |
 | | | |
 | | | |
 | | | |

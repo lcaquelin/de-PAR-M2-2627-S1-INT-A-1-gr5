@@ -1,0 +1,93 @@
+# ADR-0001: Build a two-tier platform: raw files in Cloud Storage, modelled layers in BigQuery
+
+- **Status:** accepted
+- **Date:** 2026-10-29
+- **Author:** Dhia Ben Cheikh
+- **Lesson:** L01
+
+## Context
+
+Today Albert's Marketplace has one PostgreSQL database that serves the shop and
+the analysts at once, plus a nightly CSV export of every table
+([data flows](../data-flows.md), flows 7 and 8). It is none of the four
+architectures: an operational database used for analytics, with no history, no
+integration and a model built to record orders, not to add them up.
+
+The facts that matter, from the v1.0.0 export, profiled on 2026-10-29:
+
+- **Volume is small.** 27 tables, 206.3 MB as CSV. 222,644 orders over 1,096
+  days: 203.1 a day on average, 402 at most.
+- **Every order was loaded twice.** 2025 revenue is €12,986,430.85 as
+  exported, and €11,720,777.67 once exact duplicates are removed. Twins that
+  landed on a different day are still in that second figure. The number depends
+  on a rule nobody has written down.
+- **The data is mixed.** Structured tables (orders, lines, payments), free text
+  (review titles and bodies), image URLs, and a JSON clickstream on Kafka
+  (`schema_version` 1).
+- **Secrets sit beside analytical data.** `customer.pwd`, `payment_details.card_no`
+  and `payment_details.cvv` are in the tables analysts query and in the nightly
+  CSV.
+- **The new consumer needs one table a day.** The ML team wants units sold per
+  product, per country, per day, clean and tested, every day. Nobody needs
+  seconds-fresh data.
+- **The team** is four students who write SQL and Python, with no operations
+  team. The course gives us one Google Cloud project.
+
+## Options considered
+
+| Option | For | Against |
+|---|---|---|
+| Warehouse only (BigQuery) | One system, SQL everywhere, managed | Loads only what we modelled first; raw history and the clickstream are awkward to keep as they arrived; a wrong cleaning rule cannot be replayed from the source |
+| Lake only (Cloud Storage files) | Cheapest storage; keeps everything raw, any format | No transactions, tests or access control for analysts; the revenue disagreement would just move from spreadsheets to files: a data swamp |
+| **Two-tier: lake for bronze, warehouse for silver and gold** | Raw data kept unchanged and replayable; SQL and dbt for the modelled layers; each tier does what it is good at | Data stored twice (files and tables), and two systems to keep in step |
+| Lakehouse (open table format, e.g. Iceberg via BigLake) | One copy of the data, warehouse guarantees on files | A management layer to learn and operate, for 206 MB of data; more moving parts than the team can defend |
+
+## Criteria
+
+| Criterion | What we need | Warehouse | Lake | Two-tier | Lakehouse |
+|---|---|---|---|---|---|
+| Workload | Reports and a daily ML table | Good | Poor | Good | Good |
+| Data types | Tables, text, JSON events | Fair | Good | Good | Good |
+| Freshness | Daily is enough | Good | Good | Good | Good |
+| Team and skills | SQL and Python, no ops team | Good | Fair | Good | Poor |
+| Cost | 206 MB; inside free tiers | Good | Good | Good (the second copy costs cents) | Fair (time is the cost) |
+| Governance | Keep secrets out, find PII, keep an audit trail | Fair | Poor | Good | Good |
+
+Two criteria decided it:
+
+- **Governance.** We need the raw data kept exactly as it arrived (bronze), so
+  every cleaning rule can be replayed. The dedup rule above is exactly the
+  kind that gets changed. Warehouse-only throws that away.
+- **Team and skills.** We need guarantees analysts can rely on, without
+  operating a table format ourselves. That rules out lake-only and the
+  lakehouse.
+
+Freshness did not separate the options, because daily batches are enough.
+
+## Decision
+
+A two-tier platform in `europe-west1`:
+
+- **Bronze:** the raw data as files in Cloud Storage, unchanged.
+- **Silver and gold:** built in BigQuery with SQL (ELT, transformed by dbt).
+
+Passwords, card numbers and CVVs are removed at extraction (lesson 3), so they
+never reach bronze.
+
+## Consequences
+
+- **Easier:** replaying a corrected rule from bronze; querying with plain SQL;
+  giving the ML team one tested gold table; staying inside free tiers at this
+  volume.
+- **Harder:** every table exists twice, as files and as tables. A change in a
+  source column has to be followed through both tiers.
+- **To watch:**
+  - Bronze must stay raw: a cleaning step there destroys the evidence.
+  - Consumers must never read bronze directly.
+- **What would change our mind:**
+  - Data growing to where the second copy costs real money: about 1,000 times
+    today, hundreds of GB.
+  - A consumer needing data fresher than a day, from the clickstream.
+  - Several engines needing to write the same tables.
+  
+  Any of these points to a lakehouse, with an open table format on the bucket.

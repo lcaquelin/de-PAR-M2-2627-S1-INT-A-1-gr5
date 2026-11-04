@@ -88,7 +88,9 @@ never reach bronze.
 - **What would change our mind:**
   - Data growing until the second copy becomes a significant line in
     `docs/costs.md`.
-  - A consumer needing data fresher than a day, from the clickstream.
   - Several engines needing to write the same tables.
-  
-  Any of these points to a lakehouse, with an open table format on the bucket.
+
+  Either of these points to a lakehouse, with an open table format on the
+  bucket. A consumer needing data fresher than a day would change how we load
+  and process (ADR-0003, lesson 3), not necessarily this architecture: data
+  can also be streamed into BigQuery.

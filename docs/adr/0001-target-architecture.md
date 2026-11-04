@@ -53,15 +53,18 @@ The facts that matter, from the v1.0.0 export, profiled on 2026-10-29:
 | Cost | 206 MB; small at this volume, measured in L02 (`docs/costs.md`) | Good | Good | Good (a second copy, small at 206 MB) | Fair (time is the cost) |
 | Governance | Keep secrets out, find PII, keep an audit trail | Fair | Poor | Good | Good |
 
-Two criteria decided it:
+Each rejected option fell on a different criterion:
 
-- **Governance.** We need the raw data kept exactly as it arrived (bronze), so
-  every cleaning rule can be replayed. The duplicate rule above is exactly the
-  kind that gets changed. Keeping those originals as open files, apart from
-  the warehouse, is what warehouse-only does not give us.
-- **Team and skills.** We need guarantees analysts can rely on, without
-  operating a table format ourselves. That rules out lake-only and the
-  lakehouse.
+- **Lake only, on workload and governance.** Analysts and the ML team need
+  tested SQL tables with access control. Files alone give neither, so the
+  revenue disagreement would simply move from spreadsheets to files.
+- **Warehouse only, on governance.** We need the raw data kept exactly as it
+  arrived (bronze), so every cleaning rule can be replayed. The duplicate rule
+  above is exactly the kind that gets changed. Keeping those originals as open
+  files, apart from the warehouse, is what warehouse-only does not give us.
+- **Lakehouse, on team and skills.** It would give the same guarantees, but
+  only by operating a table format ourselves: four students with no operations
+  team, for 206 MB of data.
 
 Freshness did not separate the options, because daily batches are enough.
 

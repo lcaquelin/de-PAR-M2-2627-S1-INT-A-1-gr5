@@ -50,7 +50,7 @@ The facts that matter, from the v1.0.0 export, profiled on 2026-10-29:
 | Data types | Tables, text, JSON events | Fair | Good | Good | Good |
 | Freshness | Daily is enough | Good | Good | Good | Good |
 | Team and skills | SQL and Python, no ops team | Good | Fair | Good | Poor |
-| Cost | 206 MB; inside free tiers | Good | Good | Good (the second copy costs cents) | Fair (time is the cost) |
+| Cost | 206 MB; small at this volume, measured in L02 (`docs/costs.md`) | Good | Good | Good (a second copy, small at 206 MB) | Fair (time is the cost) |
 | Governance | Keep secrets out, find PII, keep an audit trail | Fair | Poor | Good | Good |
 
 Two criteria decided it:
@@ -78,16 +78,16 @@ never reach bronze.
 ## Consequences
 
 - **Easier:** replaying a corrected rule from bronze; querying with plain SQL;
-  giving the ML team one tested gold table; staying inside free tiers at this
-  volume.
+  giving the ML team one tested gold table; keeping costs small at this volume
+  (to be measured in L02).
 - **Harder:** every table exists twice, as files and as tables. A change in a
   source column has to be followed through both tiers.
 - **To watch:**
   - Bronze must stay raw: a cleaning step there destroys the evidence.
   - Consumers must never read bronze directly.
 - **What would change our mind:**
-  - Data growing to where the second copy costs real money: about 1,000 times
-    today, hundreds of GB.
+  - Data growing until the second copy becomes a significant line in
+    `docs/costs.md`.
   - A consumer needing data fresher than a day, from the clickstream.
   - Several engines needing to write the same tables.
   

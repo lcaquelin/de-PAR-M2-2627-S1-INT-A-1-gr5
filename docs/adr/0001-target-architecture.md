@@ -37,7 +37,7 @@ The facts that matter, from the v1.0.0 export, profiled on 2026-10-29:
 
 | Option | For | Against |
 |---|---|---|
-| Warehouse only (BigQuery) | One system, SQL everywhere, managed | Loads only what we modelled first; raw history and the clickstream are awkward to keep as they arrived; a wrong cleaning rule cannot be replayed from the source |
+| Warehouse only (BigQuery) | One system, SQL everywhere, managed | A raw copy could be kept as tables inside BigQuery, but then: it is readable only through BigQuery, not as open files any tool can read; the JSON clickstream must be forced into a table before it is stored; and the originals sit in the same system where cleaning happens, so one mistake there can damage them |
 | Lake only (Cloud Storage files) | Cheapest storage; keeps everything raw, any format | No transactions, tests or access control for analysts; the revenue disagreement would just move from spreadsheets to files: a data swamp |
 | **Two-tier: lake for bronze, warehouse for silver and gold** | Raw data kept unchanged and replayable; SQL and dbt for the modelled layers; each tier does what it is good at | Data stored twice (files and tables), and two systems to keep in step |
 | Lakehouse (open table format, e.g. Iceberg via BigLake) | One copy of the data, warehouse guarantees on files | A management layer to learn and operate, for 206 MB of data; more moving parts than the team can defend |
@@ -56,8 +56,9 @@ The facts that matter, from the v1.0.0 export, profiled on 2026-10-29:
 Two criteria decided it:
 
 - **Governance.** We need the raw data kept exactly as it arrived (bronze), so
-  every cleaning rule can be replayed. The dedup rule above is exactly the
-  kind that gets changed. Warehouse-only throws that away.
+  every cleaning rule can be replayed. The duplicate rule above is exactly the
+  kind that gets changed. Keeping those originals as open files, apart from
+  the warehouse, is what warehouse-only does not give us.
 - **Team and skills.** We need guarantees analysts can rely on, without
   operating a table format ourselves. That rules out lake-only and the
   lakehouse.

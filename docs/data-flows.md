@@ -40,9 +40,9 @@ customers paying.
 Revenue. It can be summed from the order lines (`qty × price_at_purchase`), from
 `payment.amount`, or from the `amount` of `order_placed` events. For 2025 the
 first two agree (€12,986,430.85 each, 74,187 orders). The disagreement comes
-from duplicates: every order in the history was loaded twice. Removing only
-exact duplicates (same buyer, discount, card and day) leaves 66,937 orders and
-€11,720,777.67, and still keeps every twin that landed on a different day. An
-analyst on SQL (flow 7) and one on the CSV (flow 8) can each pick a rule, and
-get a different "revenue last year". Units sold per product per day, the ML
-team's figure, has the same problem.
+from duplicates: the order history contains orders that were loaded more than
+once, and nobody has written down the rule for removing them. An analyst on SQL
+(flow 7) and one on the CSV (flow 8) can each pick a rule, and get a different
+"revenue last year". Units sold per product per day, the ML team's figure, has
+the same problem. The platform fixes this once, in silver: the rule is decided
+in lesson 5.

@@ -17,10 +17,10 @@ The facts that matter, from the v1.0.0 export, profiled on 2026-10-29:
 
 - **Volume is small.** 27 tables, 206.3 MB as CSV. 222,644 orders over 1,096
   days: 203.1 a day on average, 402 at most.
-- **Every order was loaded twice.** 2025 revenue is €12,986,430.85 as
-  exported, and €11,720,777.67 once exact duplicates are removed. Twins that
-  landed on a different day are still in that second figure. The number depends
-  on a rule nobody has written down.
+- **The order history contains duplicates.** 2025 revenue is €12,986,430.85 as
+  exported, duplicates included. The true figure depends on a rule for removing
+  them that nobody has written down, and that rule is likely to change as we
+  learn more about the data. It is decided in lesson 5.
 - **The data is mixed.** Structured tables (orders, lines, payments), free text
   (review titles and bodies), image URLs, and a JSON clickstream on Kafka
   (`schema_version` 1).

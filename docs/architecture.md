@@ -8,8 +8,8 @@
 Albert's Marketplace sells beauty products from independent sellers to
 customers in six EU countries. Its only data store is the shop's PostgreSQL
 database: analysts query it directly, a nightly CSV copies it whole (secrets
-included), and their revenue figures disagree because every order was loaded
-twice. The ML team now needs units sold per product, per country, per day,
+included), and their revenue figures disagree because the order history
+contains duplicates. The ML team now needs units sold per product, per country, per day,
 clean and tested, once a day. The platform must deliver that within a student
 budget on Google Cloud, without ever copying passwords or card data, and in
 line with the GDPR.

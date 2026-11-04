@@ -83,9 +83,10 @@ of them is dropped upstream, the table cannot be built.
   100,000 buyers has exactly one address with `is_default = 1`, and no order's
   buyer lacks one (checked on the export, 2026-10-29). The limit: this is the
   buyer's *current* default address, not the address at the time of the order.
-- **Duplicates must go first.** Every order was loaded twice. If silver does
-  not remove the twins, every twinned sale is counted twice in `units_sold`. The dedup rule is
-  decided in lesson 5, and this table inherits it.
+- **Duplicates must go first.** The order history contains orders loaded more
+  than once. If silver does not remove them, those sales are counted more than
+  once in `units_sold`. The rule is decided in lesson 5, and this table
+  inherits it.
 - **The seller is not a dimension here.** An order line records the product,
   not which seller sold it, and a product can have several sellers
   (`seller_products`). At this grain the seller is unknown.

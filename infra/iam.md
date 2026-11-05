@@ -37,10 +37,15 @@ delete the bucket.
 - **Cannot:** narrow access below the project level. Bucket bindings only add
   access; there is no deny in the basic model, and the project policy is not
   ours.
-- **Can:** keep the secrets out entirely (`pwd`, `card_no`, `cvv` never land,
-  ADR-0002), grant consumers the narrowest role on this bucket only (for
-  example `roles/storage.objectViewer` for the ML team's service account, in a
-  later lesson), and rely on soft delete (7 days, on by default) to recover
-  deleted objects.
+- **Can:**
+  - keep the secrets out entirely (`pwd`, `card_no`, `cvv` never land,
+    ADR-0002);
+  - give consumers no access to this bucket at all. Bronze holds unmasked
+    personal data, and consumers read gold only (ADR-0001). The ML team's
+    service account gets read access to the gold tables in BigQuery, in a
+    later lesson;
+  - grant this bucket only to the jobs that build silver, with the narrowest
+    role they need;
+  - rely on soft delete (7 days, on by default) to recover deleted objects.
 - **To raise with the teaching team:** a project per group, or a group-scoped
   role, would let each group protect its own bronze.

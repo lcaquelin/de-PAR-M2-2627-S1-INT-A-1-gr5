@@ -16,7 +16,7 @@ units of one product at a price.
 
 | Dimension | Key | Attributes | Comes from |
 |---|---|---|---|
-| `dim_product` | `p_id` | name, catalogue price, category name | `product`, `category` |
+| `dim_product` | `p_id` | name, current catalogue price (overwritten on change, no history), category name | `product`, `category` |
 | `dim_date` | `order_date` | day, ISO week, month, quarter, year, weekday | generated; the forecast needs seasonality, so the week of the year matters |
 | country | `country` | the country name itself | `shipping_details.country` |
 
@@ -55,11 +55,13 @@ erDiagram
   }
   DIM_DATE {
     date order_date PK
+    int day_of_month
     int iso_week
     int month
+    int quarter
     int year
     string weekday
-  }
+  } 
 ```
 
 ## What this sketch tells the platform to carry

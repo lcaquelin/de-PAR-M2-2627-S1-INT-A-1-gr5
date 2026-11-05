@@ -29,7 +29,7 @@ postal addresses, plain-text passwords, card numbers and CVVs. Flow 3 carries
 `session_id`: they are pseudonyms, not names, but they can be joined back to a
 customer, so under the GDPR they are still personal data. Flow 8 is the worst:
 it puts passwords and card numbers in a file on an analyst's machine every
-night.
+night. Flow 1 carries `buyer_id` on every order, so it is personal data too.
 
 **Which consumers read directly from a system that also serves customers?**
 The analysts (flow 7) and the nightly export (flow 8). Both read the same

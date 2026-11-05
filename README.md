@@ -14,11 +14,13 @@ the end of the course it holds the platform your group defends orally:
 
 ## Team
 
+Group 5. Each member adds their own row, in their own commit.
+
 | Name | GitHub | Role |
 |---|---|---|
-| | | |
-| | | |
-| | | |
+| Dhia Ben Cheikh | [@dhiabencheikh](https://github.com/dhiabencheikh) | |
+| Louise CAQUELIN | [@lcaquelin](https://github.com/lcaquelin) | |
+| Saumya Joshi    | [@sjoshi-rgb](https://github.com/sjoshi-rgb) | |
 | | | |
 
 ## How this repo grows

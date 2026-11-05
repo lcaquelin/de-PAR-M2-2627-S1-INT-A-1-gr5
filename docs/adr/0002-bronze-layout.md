@@ -66,9 +66,12 @@ The day filter reads 191 times fewer bytes. Both are billed BigQuery's
 
 Two deliberate exceptions to "unchanged":
 
-1. `customer.pwd`, `payment_details.card_no` and `payment_details.cvv` are
-   never read (ADR-0001). The bucket is readable across the class project
-   (`infra/iam.md`), which makes this rule more important, not less.
+1. Columns named `pwd`, `card_no` or `cvv` are never read, in any table
+   (ADR-0001). In this export they appear only in `customer` and
+   `payment_details`. The script matches the names without spaces or case,
+   so a column is caught wherever it appears. The bucket is readable across
+   the class project (`infra/iam.md`), which makes this rule more important,
+   not less.
 2. The CSV's unnamed first column is kept as `_csv_index`, because BigQuery
    cannot read a column without a name.
 

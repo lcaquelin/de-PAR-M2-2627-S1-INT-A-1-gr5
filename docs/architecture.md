@@ -59,7 +59,7 @@ built.
 
 | ADR | Decision | Status |
 |---|---|---|
-| [0001](adr/0001-target-architecture.md) | Two-tier: Cloud Storage for bronze, BigQuery for silver and gold | proposed |
+| [0001](adr/0001-target-architecture.md) | Two-tier: Cloud Storage for bronze, BigQuery for silver and gold | accepted |
 
 ## Change log
 

@@ -1,6 +1,6 @@
 # ADR-0001: Build a two-tier platform: raw files in Cloud Storage, modelled layers in BigQuery
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-10-29
 - **Author:** Dhia Ben Cheikh
 - **Lesson:** L01

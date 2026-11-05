@@ -29,7 +29,8 @@ CODEC = "snappy"
 def read_table(src: Path, name: str) -> pd.DataFrame:
     path = src / f"{name}.csv"
     header = pd.read_csv(path, nrows=0).columns
-    keep = [c for c in header if c not in SECRET_COLUMNS]
+    # Compared without spaces or case, so " card_no" or "PWD" cannot slip through.
+    keep = [c for c in header if c.strip().lower() not in SECRET_COLUMNS]
     # dtype=str and keep_default_na=False: "00123" stays "00123" and an empty
     # field stays empty, exactly as in the file.
     df = pd.read_csv(path, usecols=keep, dtype=str, keep_default_na=False)

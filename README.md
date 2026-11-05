@@ -20,7 +20,7 @@ Group 5. Each member adds their own row, in their own commit.
 |---|---|---|
 | Dhia Ben Cheikh | [@dhiabencheikh](https://github.com/dhiabencheikh) | |
 | Louise CAQUELIN | [@lcaquelin](https://github.com/lcaquelin) | |
-| | | |
+| Saumya Joshi    | [@sjoshi-rgb](https://github.com/sjoshi-rgb) | |
 | | | |
 
 ## How this repo grows

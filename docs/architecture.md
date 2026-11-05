@@ -16,8 +16,8 @@ line with the GDPR.
 
 ## Target architecture
 
-Status at L01: **planned**. Nothing below exists yet; each box names the lesson
-that builds it.
+Status at L02: **bronze is built**. Every other box is planned and names the
+lesson that builds it.
 
 ```mermaid
 flowchart LR
@@ -27,21 +27,29 @@ flowchart LR
   end
 
   subgraph gcs[Cloud Storage, europe-west1]
-    bronze[(Bronze<br/>raw Parquet, partitioned<br/>L02 to L03)]
+    bronze[(Bronze, built L02<br/>gs://data-engineering-i1-g05/bronze<br/>Parquet, snappy, dt= by day<br/>Standard, cooling to Archive)]
   end
 
   subgraph bq[BigQuery, europe-west1]
+    ext[g05_bronze<br/>external tables, L02]
     silver[(Silver<br/>dbt staging<br/>L05)]
     gold[(Gold<br/>star schemas<br/>L05)]
   end
 
+  csv[/Legacy CSV export/] -- "land_export.py, minus pwd, card_no, cvv (L02)" --> bronze
   pg -- "batch / CDC, minus pwd, card_no, cvv (L03)" --> bronze
   kafka -- "stream consumer (L03)" --> bronze
-  bronze -- "load / external tables (L04)" --> silver
+  bronze -. "read in place" .-> ext
+  bronze -- "load (L04)" --> silver
   silver --> gold
   gold --> analysts[Analysts<br/>reports]
   gold --> ml[ML team<br/>fct_daily_demand]
 ```
+
+Who can read bronze: every viewer of the shared class project, not only
+group 5 ([infra/iam.md](../infra/iam.md)). Layout decided in
+[ADR-0002](adr/0002-bronze-layout.md), columns described in the
+[data dictionary](data-dictionary.md), cost in [costs.md](costs.md).
 
 Decided in [ADR-0001](adr/0001-target-architecture.md). Orchestration (L07),
 containers (L06) and Terraform (L08) are added to this diagram as they are
@@ -60,9 +68,11 @@ built.
 | ADR | Decision | Status |
 |---|---|---|
 | [0001](adr/0001-target-architecture.md) | Two-tier: Cloud Storage for bronze, BigQuery for silver and gold | accepted |
+| [0002](adr/0002-bronze-layout.md) | Bronze as snappy Parquet, partitioned by day | accepted |
 
 ## Change log
 
 | Lesson | What changed |
 |---|---|
 | L01 | First version: target architecture, planned |
+| L02 | Bronze built in the group bucket; external tables in `g05_bronze`; access and lifecycle noted |

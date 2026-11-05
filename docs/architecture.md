@@ -68,7 +68,7 @@ built.
 | ADR | Decision | Status |
 |---|---|---|
 | [0001](adr/0001-target-architecture.md) | Two-tier: Cloud Storage for bronze, BigQuery for silver and gold | accepted |
-| [0002](adr/0002-bronze-layout.md) | Bronze as snappy Parquet, partitioned by day | proposed |
+| [0002](adr/0002-bronze-layout.md) | Bronze as snappy Parquet, partitioned by day | accepted |
 
 ## Change log
 

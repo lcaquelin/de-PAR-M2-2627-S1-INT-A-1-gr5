@@ -1,6 +1,6 @@
 # ADR-0002: Store bronze as snappy Parquet, partitioned by day
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-11-05
 - **Author:** Dhia Ben Cheikh
 - **Lesson:** L02

@@ -25,7 +25,7 @@ number written by the tool that made the CSV. Kept, renamed, not personal.
 
 | Column | Type | Meaning | Personal data |
 |---|---|---|---|
-| `c_id` | text, 36 chars | Customer id | Pseudonym |
+| `c_id` | text, 25 to 36 chars, mostly 28 | Customer id | Pseudonym |
 | `fname` | text | First name | Yes |
 | `lname` | text | Last name | Yes |
 | `phone` | text | Phone number | Yes |
@@ -36,7 +36,7 @@ number written by the tool that made the CSV. Kept, renamed, not personal.
 
 | Column | Type | Meaning | Personal data |
 |---|---|---|---|
-| `buyer_id` | text, 36 chars | A customer who can buy; used in orders and reviews | Pseudonym |
+| `buyer_id` | text, 28 to 36 chars, mostly 28 | A customer who can buy; used in orders and reviews | Pseudonym |
 
 ### customer_shipping (200,001 rows)
 
@@ -81,7 +81,7 @@ number written by the tool that made the CSV. Kept, renamed, not personal.
 | Column | Type | Meaning | Personal data |
 |---|---|---|---|
 | `subscription_id` | integer | Subscription id | No |
-| `c_id` | text, 32 chars | Subscribed customer | Pseudonym |
+| `c_id` | text, 28 to 32 chars, mostly 28 | Subscribed customer; every value matches a `customer.c_id` | Pseudonym |
 | `start_date` | date | Start | No |
 | `end_date` | date | End | No |
 
@@ -174,7 +174,7 @@ No `_csv_index`: this file had no unnamed column.
 
 | Column | Type | Meaning | Personal data |
 |---|---|---|---|
-| `seller_id` | text, 30 chars | Seller id | No |
+| `seller_id` | text, 30 chars (one of 25) | Seller id | No |
 | `seller_type` | text, 2 values | Kind of seller | No |
 | `seller_name` | text | Seller name; empty in every row | Maybe (a sole trader's name is a person's name) |
 

@@ -55,7 +55,7 @@ number written by the tool that made the CSV. Kept, renamed, not personal.
 | `city` | text | City | Yes |
 | `state` | text | Region or state | Yes |
 | `zip` | text | Postal code | Yes |
-| `country` | text, 6 values | Country | No on its own |
+| `country` | text, 6 values | Country name; with city and postal code it helps locate a person | No |
 | `phone` | text | Phone number at that address | Yes |
 
 ### customer_payment (100,000 rows)

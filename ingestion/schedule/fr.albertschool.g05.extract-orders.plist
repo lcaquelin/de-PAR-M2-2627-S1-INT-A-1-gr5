@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Runs ingestion/extract_orders.py once a day at 06:00 on the platform machine.
+     If the Mac is asleep at 06:00, launchd runs it at the next wake.
+     __HOME__ is replaced by the install command in README.md. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>fr.albertschool.g05.extract-orders</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__HOME__/albert-de/bin/python</string>
+    <string>-u</string>
+    <string>ingestion/extract_orders.py</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__HOME__/Projects/g05-platform</string>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>6</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>__HOME__/Library/Logs/g05/extract-orders.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/Library/Logs/g05/extract-orders.log</string>
+</dict>
+</plist>

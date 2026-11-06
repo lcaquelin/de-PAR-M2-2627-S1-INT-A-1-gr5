@@ -1,0 +1,119 @@
+'''
+
+TEST RUN WITH A BROKEN EVENT 
+PS C:\Documents\Pro\M2\Bootcamp\2_Data_engineering_Cloud_Infrastructure\Group_project\de-PAR-M2-2627-S1-INT-A-1-gr5> '{"schema_version": 1, "event_type": "product_viewed", "note": "broken on purpose"}' | docker exec -i albert-marketplace-kafka-1 /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic clickstream
+PS C:\Documents\Pro\M2\Bootcamp\2_Data_engineering_Cloud_Infrastructure\Group_project\de-PAR-M2-2627-S1-INT-A-1-gr5> 
+
+[...]
+
+partition 0 offset 2286: ok, added_to_cart
+partition 0 offset 2287: ok, added_to_cart
+partition 0 offset 2288: ok, added_to_cart
+partition 0 offset 2289: ok, order_placed
+partition 0 offset 2290: ok, product_viewed
+partition 0 offset 2291: ok, product_viewed
+partition 0 offset 2292: ok, product_viewed
+partition 0 offset 2293: ok, product_viewed
+partition 0 offset 2294: ok, product_viewed
+partition 0 offset 2295: ok, product_viewed
+partition 0 offset 2296: ok, product_viewed
+partition 0 offset 2297: ok, product_viewed
+partition 0 offset 2298: ok, product_viewed
+partition 0 offset 2299: ok, product_viewed
+partition 0 offset 2300: ok, product_viewed
+partition 0 offset 2301: ok, product_viewed
+partition 0 offset 2302: ok, product_viewed
+partition 0 offset 2303: ok, added_to_cart
+partition 0 offset 2304: ok, added_to_cart
+partition 0 offset 2305: ok, added_to_cart
+partition 0 offset 2306: ok, added_to_cart
+partition 0 offset 2307: ok, added_to_cart
+partition 0 offset 2308: ok, added_to_cart
+partition 0 offset 2309: ok, added_to_cart
+partition 0 offset 2310: ok, order_placed
+partition 0 offset 2311: ok, product_viewed
+partition 0 offset 2312: ok, product_viewed
+partition 0 offset 2313: ok, added_to_cart
+partition 0 offset 2314: ok, order_placed
+partition 0 offset 2315: ok, product_viewed
+partition 0 offset 2316: ok, product_viewed
+partition 0 offset 2317: ok, product_viewed
+partition 0 offset 2318: ok, product_viewed
+partition 0 offset 2319: ok, added_to_cart
+partition 0 offset 2320: ok, order_placed
+partition 0 offset 2321: ok, product_viewed
+partition 0 offset 2322: ok, product_viewed
+partition 0 offset 2323: ok, added_to_cart
+partition 0 offset 2324: ok, product_viewed
+partition 0 offset 2325: ok, product_viewed
+partition 0 offset 2326: ok, product_viewed
+partition 0 offset 2327: ok, added_to_cart
+partition 0 offset 2328: ok, product_viewed
+partition 0 offset 2329: ok, product_viewed
+partition 0 offset 2330: ok, product_viewed
+partition 0 offset 2331: ok, product_viewed
+partition 0 offset 2332: ok, product_viewed
+partition 0 offset 2333: ok, product_viewed
+partition 0 offset 2334: ok, product_viewed
+partition 0 offset 2335: ok, added_to_cart
+partition 0 offset 2336: ok, order_placed
+partition 0 offset 2337: ok, product_viewed
+partition 0 offset 2338: ok, product_viewed
+partition 0 offset 2339: ok, product_viewed
+partition 0 offset 2340: ok, product_viewed
+partition 0 offset 2341: ok, added_to_cart
+partition 0 offset 2342: ok, order_placed
+partition 0 offset 2343: ok, product_viewed
+partition 0 offset 2344: ok, added_to_cart
+partition 0 offset 2345: ok, order_placed
+partition 0 offset 2346: ok, product_viewed
+partition 0 offset 2347: ok, product_viewed
+partition 0 offset 2348: ok, added_to_cart
+partition 1 offset 2311: REJECTED, $: 'event_id' is a required property; $: 'event_time' is a required property; $: 'emitted_at' is a required property; $: 'session_id' is a required property; $: 'buyer_id' is a required property; $: Additional properties are not allowed ('note' was unexpected); $: 'p_id' is a required property; $: 'price' is a required property
+  kept in gs://data-engineering-i1-g05/bronze/_dlq/clickstream/p1-o2311.json
+partition 0 offset 2349: ok, product_viewed
+partition 0 offset 2350: ok, product_viewed
+partition 0 offset 2351: ok, product_viewed
+partition 0 offset 2352: ok, product_viewed
+partition 0 offset 2353: ok, product_viewed
+partition 0 offset 2354: ok, product_viewed
+partition 2 offset 2393: ok, product_viewed
+partition 2 offset 2394: ok, product_viewed
+partition 2 offset 2395: ok, product_viewed
+partition 2 offset 2396: ok, product_viewed
+partition 0 offset 2355: ok, product_viewed
+partition 0 offset 2356: ok, product_viewed
+partition 0 offset 2357: ok, added_to_cart
+partition 0 offset 2358: ok, order_placed
+partition 2 offset 2397: ok, product_viewed
+partition 2 offset 2398: ok, product_viewed
+partition 2 offset 2399: ok, product_viewed
+partition 2 offset 2400: ok, product_viewed
+partition 2 offset 2401: ok, added_to_cart
+partition 2 offset 2402: ok, added_to_cart
+partition 2 offset 2403: ok, added_to_cart
+partition 2 offset 2404: ok, added_to_cart
+partition 2 offset 2405: ok, added_to_cart
+partition 2 offset 2406: ok, added_to_cart
+partition 2 offset 2407: ok, added_to_cart
+partition 2 offset 2408: ok, added_to_cart
+partition 2 offset 2409: ok, added_to_cart
+partition 2 offset 2410: ok, order_placed
+partition 1 offset 2312: ok, product_viewed
+partition 1 offset 2313: ok, product_viewed
+partition 1 offset 2314: ok, added_to_cart
+partition 1 offset 2315: ok, order_placed
+partition 1 offset 2316: ok, product_viewed
+partition 1 offset 2317: ok, product_viewed
+partition 1 offset 2318: ok, product_viewed
+partition 1 offset 2319: ok, product_viewed
+partition 1 offset 2320: ok, product_viewed
+partition 1 offset 2321: ok, added_to_cart
+partition 1 offset 2322: ok, order_placed
+stopped by Ctrl+C
+3839 events accepted, 1 rejected
+
+PS C:\Documents\Pro\M2\Bootcamp\2_Data_engineering_Cloud_Infrastructure\Group_project\de-PAR-M2-2627-S1-INT-A-1-gr5> gcloud storage cat "gs://data-engineering-i1-g05/bronze/_dlq/clickstream/*.json"
+{"row": "{\"schema_version\": 1, \"event_type\": \"product_viewed\", \"note\": \"broken on purpose\"}", "reason": "$: 'event_id' is a required property; $: 'event_time' is a required property; $: 'emitted_at' is a required property; $: 'session_id' is a required property; $: 'buyer_id' is a required property; $: Additional properties are not allowed ('note' was unexpected); $: 'p_id' is a required property; $: 'price' is a required property", "rejected_at": "2026-11-06T01:31:44.919054+00:00", "topic": "clickstream", "partition": 1, "offset": 2311}
+PS C:\Documents\Pro\M2\Bootcamp\2_Data_engineering_Cloud_Infrastructure\Group_project\de-PAR-M2-2627-S1-INT-A-1-gr5> 
+'''

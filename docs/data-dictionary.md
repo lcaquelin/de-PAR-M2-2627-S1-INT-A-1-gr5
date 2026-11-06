@@ -232,3 +232,38 @@ Landed with their columns, so a later load has somewhere to go:
 | `daily_deals` | `p_id`, `deal_date`, `discount` | No |
 | `discount` | `discount_id`, `discount_name`, `d_desc`, `discount_amt` | No |
 | `returns` | `return_id`, `buyer_id`, `p_id`, `order_id` | `buyer_id`: Pseudonym |
+
+
+## Clickstream (lesson 3)
+
+### clickstream (`bronze/clickstream/`, partitioned by `dt` = day of `event_time`)
+
+Written by `ingestion/consume_clickstream.py` from the Kafka topic
+`clickstream`: one row per event that passed `ingestion/clickstream.schema.json`
+(`schema_version` 1). The event's fields are stored as text, like the rest of
+bronze; a field the event type does not carry is left empty.
+
+| Column | Type | Meaning | Personal data |
+|---|---|---|---|
+| `schema_version` | integer, 1 | Shape of the event; picks the JSON Schema that checks it | No |
+| `event_id` | UUID | Event id, set by the producer; the key that removes duplicates in silver | No |
+| `event_type` | text: `product_viewed`, `added_to_cart`, `order_placed` | What the buyer did | No |
+| `event_time` | timestamp, UTC, ISO 8601 | When it happened, on the shop's simulated clock; gives `dt` | No |
+| `emitted_at` | timestamp, UTC, ISO 8601 | When the producer sent it, on the real clock | No |
+| `session_id` | UUID | One shopping visit, shared by all its events | Pseudonym: it ties a visit's events to a `buyer_id`, so to a person |
+| `buyer_id` | text, up to 40 chars | Who did it: `buyer.buyer_id`, the same id as `customer.c_id` | Pseudonym |
+| `p_id` | text, 10 chars | Product viewed or added (`product_viewed`, `added_to_cart`) | No |
+| `price` | decimal | Unit price, in euros (`product_viewed`, `added_to_cart`) | No |
+| `qty` | integer, 1 or more | Units added to the cart (`added_to_cart`) | No |
+| `order_id` | integer | Order created at checkout (`order_placed`); joins `orders.order_id` | No |
+| `payment_method` | text: `Credit Card`, `PayPal` | How the order was paid (`order_placed`) | No |
+| `amount` | decimal | Total paid (`order_placed`) | No |
+| `currency` | text, always `EUR` | Currency of `amount` and of the prices (`order_placed`) | No |
+| `items` | JSON text: a list of `{p_id, qty, price}` | The order lines (`order_placed`) | No |
+| `_kafka_partition` | integer, 0 to 2 | Kafka partition the event was read from. Added by the consumer, stored as an integer | No |
+| `_kafka_offset` | integer | Position of the event in that partition. With `_kafka_partition`, identifies a row written twice. Added by the consumer, stored as an integer | No |
+
+Rejected events are not here but in `bronze/_dlq/clickstream/`, one JSON file
+each, with `row` (the message as received), `reason`, `rejected_at`, `topic`,
+`partition` and `offset`. A rejected row can still carry a `buyer_id` or a
+`session_id`, so the dead letter queue holds pseudonyms too.

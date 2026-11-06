@@ -3,7 +3,7 @@
 Bronze, as landed in `gs://data-engineering-i1-g05/bronze/` from the legacy
 CSV export (v1.0.0) on 2026-11-05. Row counts are from that landing.
 
-**Every column is stored as text in bronze**, exactly as it arrived. The
+**Every column of the lesson 2 landing is stored as text**, exactly as it arrived. The
 "Type" column below is what the values look like; silver (lesson 5) casts them.
 
 **Personal data**, the column that matters:
@@ -267,3 +267,29 @@ Rejected events are not here but in `bronze/_dlq/clickstream/`, one JSON file
 each, with `row` (the message as received), `reason`, `rejected_at`, `topic`,
 `partition` and `offset`. A rejected row can still carry a `buyer_id` or a
 `session_id`, so the dead letter queue holds pseudonyms too.
+
+
+## Which road wrote what
+
+Bronze does not have one shape. Each road writes under its own prefix, adds
+its own columns and stores values its own way, so whoever models silver must
+know which road a table came from.
+
+| Road | Where in bronze | Tables | Columns it adds | Values |
+|---|---|---|---|---|
+| Hand landing, lesson 2 (`ingestion/land_export.py`) | `bronze/<table>/`, by `dt=` for the three dated tables | The 27 tables of the CSV export above | `_csv_index` | Text |
+| Connector (Airbyte) | `bronze/airbyte/public/<table>/` | `orders`, `order_items`, `review`, `product_reviews`, `product`, `customer_shipping`, `shipping_details`, and `customer` and `payment_details` without `pwd`, `card_no` and `cvv` | The four `_airbyte_*` columns below | Typed by Airbyte from the database's column types |
+| Extractor (`ingestion/extract_orders.py`) | `bronze/extract/orders/dt=<order_date>/` | `orders` | None | Typed as the database returns them (integers, dates), not text |
+| Consumer (`ingestion/consume_clickstream.py`) | `bronze/clickstream/dt=<event_time day>/` | Clickstream events | `_kafka_partition`, `_kafka_offset` | Text, except those two integers |
+
+`orders` arrives by three roads: the lesson 2 landing, the connector and the
+extractor. Silver must pick one of them, or merge them by `order_id`.
+
+### Columns added by the connector
+
+| Column | Type | Meaning | Personal data |
+|---|---|---|---|
+| `_airbyte_raw_id` | UUID | Random id Airbyte gives each record it writes: two copies of the same row get two different ids | No |
+| `_airbyte_extracted_at` | timestamp with time zone | When Airbyte read the record from PostgreSQL | No |
+| `_airbyte_meta` | JSON object | `sync_id`, the sync that wrote the record (it only grows), and `changes`, what Airbyte altered in the record, such as a value set to null because it did not fit | No |
+| `_airbyte_generation_id` | number | Goes up each time the stream is refreshed: it tells the rows of an older full reload from newer ones | No |

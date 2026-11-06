@@ -22,14 +22,14 @@ road copes on its own, without anyone touching a keyboard. Test outputs are in
 | Consumer: schema change | Partly | `schema_version` picks the schema; the schema refuses unknown fields (`additionalProperties: false`) | A new `schema_version`, a new field or a missing field sends the event to the dead letter queue: nothing enters bronze unchecked, and nothing is lost. But every event of the new shape goes there until the schema is updated, and nothing replays the dead letter queue into bronze afterwards: that is not handled |
 | Consumer: duplicate after a restart | No, accepted | Files written first, Kafka cursor moved second (at-least-once) | A crash between the two writes the batch again on the next run, up to 1000 events, in new files. Bronze keeps both copies; silver removes them by `event_id`, and `_kafka_partition` with `_kafka_offset` also identify a copy. After a clean stop nothing is read twice (`test-D-consumer.txt`, second run) |
 | Consumer: credential expires | Partly | The script stops loudly | Kafka has no credential here: it runs locally, without authentication. An expired Google login makes the next write to the bucket fail, and the script stops before moving Kafka's cursor: after `gcloud auth application-default login` the batch is read again, so nothing is lost as long as this happens within Kafka's week of retention |
-| Connector: new rows | Yes, not tested | Airbyte, Incremental Append, cursor on each table's id column, a sync every 24 h | Each sync appends the rows whose id is at or above the last one synced, under `bronze/airbyte/public/<table>/`. It runs with no one at the keyboard, but only while Louise's machine and Airbyte are running, and the first full sync never completed there (not enough memory and CPU) |
-| Connector: updates | No | Nothing | An id does not change when a row is updated, so the change is never synced (Airbyte docs, known limitations of Incremental Append). `product.price` and stock are changed in place (`docs/data-flows.md`, flow 4), so bronze keeps the values of the day each product was first synced |
-| Connector: deletes | No | Nothing | Incremental Append never sees a deleted row, which stays in bronze. Only the CDC mode carries deletes |
+| Connector: new rows | Yes, tested | Airbyte, a sync every 24 h. Incremental Append with the id as cursor for seven tables; a full snapshot (Full refresh, Append) for `customer` and `product`, whose ids are random strings | Each sync appends the new rows under `bronze/airbyte/<table>/`. The first sync, on 2026-11-06, landed all nine streams (`ingestion/airbyte/README.md`). It runs with no one at the keyboard, but only while Dhia's machine, Docker and Airbyte are running. An id cursor on `customer` would have missed new customers: 61 were added after the export, with ids that do not sort after the last one |
+| Connector: updates | Partly | The daily snapshot of `customer` and `product` | For the seven cursor tables, no: an id does not change when a row is updated, so the change is never synced (measured: a price corrected below the cursor was read by neither `>` nor `>=`). For `customer` and `product`, each day's snapshot carries the values of that day, so a changed price shows up in the next snapshot. A change undone within the same day is never seen |
+| Connector: deletes | Partly | The daily snapshot of `customer` and `product` | For the seven cursor tables, no: a deleted row stays in bronze, and only CDC would carry the delete. For `customer` and `product`, a deleted row is missing from the next snapshot: silver can detect it by comparing two days, but nothing marks it |
 | Connector: source down | Partly, not tested | The sync fails and Airbyte shows it as failed; the next sync starts from the last cursor Airbyte saved | Nothing is lost, but nothing arrives until the next sync, up to 24 h later, unless someone starts one by hand |
 | Connector: malformed row | Yes, by the source | The database's column types | As for the extractor, the database refuses a malformed row before Airbyte can read it |
 | Connector: schema change | Partly, not tested | Connection set to "Propagate field changes only" | A new or removed column is applied to the stream on its own, but a new table is not synced until someone adds it. The danger: a new secret column added at the source, next to `pwd` or `card_no`, would be propagated and land in bronze without anyone choosing it |
-| Connector: duplicate after a restart | No, accepted | Airbyte's cursor is inclusive (`>=`): at-least-once by design | The last row of each table is sent again at every sync, even when nothing changed, and a retried sync can resend more. Bronze keeps the copies, each with its own `_airbyte_raw_id`; silver removes them by the table's primary key |
-| Connector: credential expires | Partly, not tested | The sync fails and Airbyte shows it as failed | The HMAC key never expires on its own (see below). It stops working if it is deactivated or if Louise's account loses access to the bucket; a changed database password breaks the source the same way. Nothing is lost, but nothing arrives until someone fixes the connection, and no one is alerted unless they open Airbyte |
+| Connector: duplicate after a restart | No, accepted | Airbyte's cursor is inclusive (`>=`): at-least-once by design | The last row of each table is sent again at every sync, even when nothing changed, and a retried sync can resend more. `customer` and `product` are copied in full every day, by design. A partial sync from Louise's machine on 2026-11-05 also left 11 files that overlap the first full sync. Bronze keeps all the copies, each with its own `_airbyte_raw_id`; silver keeps one row per primary key, the latest by `_airbyte_extracted_at` |
+| Connector: credential expires | Partly, not tested | The sync fails and Airbyte shows it as failed | The HMAC key never expires on its own (see below). It stops working if it is deactivated or if Dhia's account loses access to the bucket; a changed database password breaks the source the same way. Nothing is lost, but nothing arrives until someone fixes the connection, and no one is alerted unless they open Airbyte |
 
 
 ## Where the credentials live
@@ -37,22 +37,27 @@ road copes on its own, without anyone touching a keyboard. Test outputs are in
 | Credential | Used by | Where it lives | Who can read it |
 |---|---|---|---|
 | PostgreSQL user and password | Extractor | `.env` on each member's own machine, copied from `.env.example`, which holds names, not values | The member whose machine it is. The local database uses the public defaults of albert-marketplace (`postgres` / `postgres`), so this password protects nothing beyond that machine |
-| PostgreSQL user and password | Connector | The source settings of Airbyte, on Louise's machine | Anyone who can open Airbyte on that machine |
+| PostgreSQL user and password | Connector | The source settings of Airbyte, on Dhia's machine | Anyone who can open Airbyte on that machine |
 | Google login (Application Default Credentials) | Extractor, consumer | Each member's own login, created by `gcloud auth application-default login` and stored in their user profile (`%APPDATA%\gcloud\application_default_credentials.json` on Windows) | Only that member. It carries that member's own rights on the bucket, nothing more |
-| HMAC key (access ID and secret) | Connector, to write into the bucket | The destination settings of Airbyte, on Louise's machine | Anyone who can open Airbyte on that machine. It acts with Louise's own rights on the bucket |
+| HMAC key (access ID and secret) | Connector, to write into the bucket | The destination settings of Airbyte, on Dhia's machine | Anyone who can open Airbyte on that machine. It acts with Dhia's own rights on the bucket |
 | None | Consumer, reading Kafka | The local Kafka broker has no authentication | Anyone who can reach port 9092 of the machine: Docker publishes it on every network interface, so possibly anyone on the same network |
 
 No secret store is used: every credential lives on one member's machine.
 
 **None of them is in the repository.** `.gitignore` blocks `.env` and key files. On 2026-11-06, a search of the branch `l03/three-roads-into-bronze` for passwords, private keys and HMAC access IDs found nothing.
 
-## Long-lived key to revoke
+## Long-lived keys to revoke
 
-The connector writes to the bucket with an HMAC key created on Louise's own Google account, because students cannot create service accounts. Unlike a login, it never expires: it stays valid until someone deletes it.
+The connector writes to the bucket with an HMAC key created on a member's own Google account, because students cannot create service accounts. Unlike a login, such a key never expires: it stays valid until someone deletes it. Two exist:
 
-There is no command for it: `gcloud storage hmac` only manages the keys of service accounts. A user account's key is deleted in the console:
+| Key | Owner | Created | Used by | Status |
+|---|---|---|---|---|
+| HMAC key of Dhia's user account | Dhia Ben Cheikh | 2026-11-06 | Airbyte on Dhia's machine, the connection in use | In use |
+| HMAC key of Louise's user account | Louise Caquelin | By 2026-11-05, the day of her partial sync | Airbyte on Louise's machine, the partial first sync | No longer needed: to delete now |
 
-1. Logged in as Louise, open the Interoperability tab of the Cloud Storage settings of the group's project: <https://console.cloud.google.com/storage/settings;tab=interoperability>
+There is no command for them: `gcloud storage hmac` only manages the keys of service accounts. A user account's key is deleted in the console, by its owner:
+
+1. Logged in as the key's owner, open the Interoperability tab of the Cloud Storage settings of the group's project: <https://console.cloud.google.com/storage/settings;tab=interoperability>
 2. In the section listing the access keys of your user account, delete the key used by Airbyte.
 
 A deleted key is invalid at once and cannot be recovered (Google Cloud documentation, "HMAC keys"). When to do it: as soon as the connector is no longer used, at the latest at the end of the course, and at once if the secret may have leaked.

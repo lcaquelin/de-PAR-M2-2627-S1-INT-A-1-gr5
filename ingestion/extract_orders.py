@@ -1,0 +1,106 @@
+"""Extract new rows of `orders` from the company database into bronze.
+
+Incremental: reads only orders whose order_id is above the last one landed,
+and writes them as Parquet under bronze/extract/orders/dt=YYYY-MM-DD/.
+
+The cursor (the highest order_id already landed) is kept in the bucket, in
+_state/extract_orders.json, so any group member can run this script from
+their own machine and continue where the last run stopped.
+
+Delivery guarantee: at-least-once. The files are written first and the cursor
+saved second; a crash between the two re-reads the same orders next time,
+so they may be landed twice, but none is ever lost.
+
+Do not run two copies at the same time: both would read the same cursor and
+land the same orders twice.
+
+Credentials: the database settings come from .env (never committed); access
+to the bucket comes from each member's own Google login
+(gcloud auth application-default login). Nothing secret is in this file.
+"""
+
+import io
+import json
+import os
+from datetime import datetime, timezone
+
+import pandas as pd
+import psycopg                     # a driver, not an ORM: you write the SQL
+from dotenv import load_dotenv
+from google.cloud import storage
+
+load_dotenv()
+
+# Square brackets: a missing variable fails immediately and loudly.
+CONNECTION = {
+    "host": os.environ["PGHOST"],
+    "port": os.environ["PGPORT"],
+    "dbname": os.environ["PGDATABASE"],
+    "user": os.environ["PGUSER"],
+    "password": os.environ["PGPASSWORD"],
+}
+PROJECT = os.environ["GCP_PROJECT_ID"]
+BUCKET = os.environ["GCS_BUCKET"]
+
+STATE_PATH = "_state/extract_orders.json"   # outside bronze/: state, not data
+OUT_PREFIX = "bronze/extract/orders"
+
+# %s is filled in by psycopg itself, never by string formatting.
+# ">" not ">=": order_id is unique, so the last row read is never read again.
+SQL = "SELECT * FROM orders WHERE order_id > %s ORDER BY order_id"
+
+
+def read_cursor(bucket):
+    """The highest order_id already landed, or 0 on the very first run."""
+    blob = bucket.blob(STATE_PATH)
+    if not blob.exists():
+        return 0
+    return json.loads(blob.download_as_text())["last_order_id"]
+
+
+def save_cursor(bucket, last_order_id):
+    state = {
+        "last_order_id": last_order_id,
+        "saved_at": datetime.now(timezone.utc).isoformat(),
+    }
+    bucket.blob(STATE_PATH).upload_from_string(
+        json.dumps(state), content_type="application/json"
+    )
+
+
+def write_parquet(bucket, df):
+    """One Parquet file per order day, under dt=YYYY-MM-DD/ (ADR-0002)."""
+    # The run's timestamp in the file name, so two runs never overwrite each other.
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+    days = pd.to_datetime(df["order_date"]).dt.strftime("%Y-%m-%d")
+    for day, part in df.groupby(days):
+        buffer = io.BytesIO()
+        part.to_parquet(buffer, index=False, compression="snappy")
+        path = f"{OUT_PREFIX}/dt={day}/part-{stamp}.parquet"
+        bucket.blob(path).upload_from_string(
+            buffer.getvalue(), content_type="application/octet-stream"
+        )
+        print(f"  wrote {len(part):5d} rows  gs://{BUCKET}/{path}")
+
+
+def main():
+    bucket = storage.Client(project=PROJECT).bucket(BUCKET)
+    cursor = read_cursor(bucket)
+    print(f"reading orders with order_id > {cursor}")
+
+    with psycopg.connect(**CONNECTION) as conn, conn.cursor() as cur:
+        cur.execute(SQL, (cursor,))
+        df = pd.DataFrame(cur.fetchall(), columns=[c.name for c in cur.description])
+
+    if df.empty:
+        print("no new orders")
+        return
+
+    last = int(df["order_id"].max())
+    write_parquet(bucket, df)    # 1. write the files...
+    save_cursor(bucket, last)    # 2. ...THEN save the cursor. In that order, on purpose.
+    print(f"{len(df)} rows landed, cursor saved at order_id {last}")
+
+
+if __name__ == "__main__":
+    main()

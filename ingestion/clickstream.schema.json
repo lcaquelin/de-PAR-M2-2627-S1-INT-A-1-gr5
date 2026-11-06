@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "clickstream.schema.json",
+  "title": "Clickstream event, schema_version 1",
+  "description": "One event of the clickstream topic, as published by the albert-marketplace load generator. consume_clickstream.py checks every event against this schema before writing it to bronze; an event that fails goes to bronze/_dlq/ with the reason.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "event_id",
+    "event_type",
+    "event_time",
+    "emitted_at",
+    "session_id",
+    "buyer_id"
+  ],
+  "properties": {
+    "schema_version": {
+      "description": "Version of the event's shape. This file describes version 1 only.",
+      "const": 1
+    },
+    "event_id": {
+      "description": "Unique id of the event, chosen by the producer.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "description": "What the buyer did.",
+      "enum": ["product_viewed", "added_to_cart", "order_placed"]
+    },
+    "event_time": {
+      "description": "When it happened in the shop, on the simulated clock (UTC).",
+      "type": "string",
+      "format": "date-time"
+    },
+    "emitted_at": {
+      "description": "When the producer sent it, on the real clock (UTC).",
+      "type": "string",
+      "format": "date-time"
+    },
+    "session_id": {
+      "description": "Id of the shopping session, shared by all its events.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "buyer_id": {
+      "description": "The customer, customer.c_id in the database. Personal data.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    }
+  }
+}

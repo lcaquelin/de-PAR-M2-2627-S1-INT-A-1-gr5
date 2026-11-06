@@ -16,8 +16,10 @@ line with the GDPR.
 
 ## Target architecture
 
-Status at L02: **bronze is built**. Every other box is planned and names the
-lesson that builds it.
+Status at L03: **bronze is built and fed by three roads**: a connector, a
+hand-written extractor and a stream consumer. Every other box is planned and
+names the lesson that builds it. The L02 hand landing (`land_export.py`) was a
+one-off: its files stay in `bronze/<table>/`.
 
 ```mermaid
 flowchart LR
@@ -26,8 +28,14 @@ flowchart LR
     kafka[[Kafka<br/>clickstream]]
   end
 
+  subgraph ingestion[Ingestion, L03, run locally]
+    airbyte[Airbyte connector<br/>Incremental Append, every 24 h]
+    extract[extract_orders.py<br/>cursor on order_id<br/>not scheduled yet]
+    consume[consume_clickstream.py<br/>JSON Schema check, at-least-once]
+  end
+
   subgraph gcs[Cloud Storage, europe-west1]
-    bronze[(Bronze, built L02<br/>gs://data-engineering-i1-g05/bronze<br/>Parquet, snappy, dt= by day<br/>Standard, cooling to Archive)]
+    bronze[(Bronze<br/>gs://data-engineering-i1-g05/bronze<br/>Parquet, snappy, dt= by day<br/>Standard, cooling to Archive)]
   end
 
   subgraph bq[BigQuery, europe-west1]
@@ -36,9 +44,12 @@ flowchart LR
     gold[(Gold<br/>star schemas<br/>L05)]
   end
 
-  csv[/Legacy CSV export/] -- "land_export.py, minus pwd, card_no, cvv (L02)" --> bronze
-  pg -- "batch / CDC, minus pwd, card_no, cvv (L03)" --> bronze
-  kafka -- "stream consumer (L03)" --> bronze
+  pg --> airbyte
+  pg --> extract
+  kafka --> consume
+  airbyte -- "9 tables, minus pwd, card_no, cvv: bronze/airbyte/" --> bronze
+  extract -- "orders: bronze/extract/" --> bronze
+  consume -- "valid events: bronze/clickstream/, rejected: bronze/_dlq/" --> bronze
   bronze -. "read in place" .-> ext
   bronze -- "load (L04)" --> silver
   silver --> gold
@@ -76,3 +87,4 @@ built.
 |---|---|
 | L01 | First version: target architecture, planned |
 | L02 | Bronze built in the group bucket; external tables in `g05_bronze`; access and lifecycle noted |
+| L03 | Three roads into bronze replace the hand landing: the

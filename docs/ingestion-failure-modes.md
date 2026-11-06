@@ -30,3 +30,29 @@ road copes on its own, without anyone touching a keyboard. Test outputs are in
 | Connector: schema change | Partly, not tested | Connection set to "Propagate field changes only" | A new or removed column is applied to the stream on its own, but a new table is not synced until someone adds it. The danger: a new secret column added at the source, next to `pwd` or `card_no`, would be propagated and land in bronze without anyone choosing it |
 | Connector: duplicate after a restart | No, accepted | Airbyte's cursor is inclusive (`>=`): at-least-once by design | The last row of each table is sent again at every sync, even when nothing changed, and a retried sync can resend more. Bronze keeps the copies, each with its own `_airbyte_raw_id`; silver removes them by the table's primary key |
 | Connector: credential expires | Partly, not tested | The sync fails and Airbyte shows it as failed | The HMAC key never expires on its own (see below). It stops working if it is deactivated or if Louise's account loses access to the bucket; a changed database password breaks the source the same way. Nothing is lost, but nothing arrives until someone fixes the connection, and no one is alerted unless they open Airbyte |
+
+
+## Where the credentials live
+
+| Credential | Used by | Where it lives | Who can read it |
+|---|---|---|---|
+| PostgreSQL user and password | Extractor | `.env` on each member's own machine, copied from `.env.example`, which holds names, not values | The member whose machine it is. The local database uses the public defaults of albert-marketplace (`postgres` / `postgres`), so this password protects nothing beyond that machine |
+| PostgreSQL user and password | Connector | The source settings of Airbyte, on Louise's machine | Anyone who can open Airbyte on that machine |
+| Google login (Application Default Credentials) | Extractor, consumer | Each member's own login, created by `gcloud auth application-default login` and stored in their user profile (`%APPDATA%\gcloud\application_default_credentials.json` on Windows) | Only that member. It carries that member's own rights on the bucket, nothing more |
+| HMAC key (access ID and secret) | Connector, to write into the bucket | The destination settings of Airbyte, on Louise's machine | Anyone who can open Airbyte on that machine. It acts with Louise's own rights on the bucket |
+| None | Consumer, reading Kafka | The local Kafka broker has no authentication | Anyone who can reach port 9092 of the machine: Docker publishes it on every network interface, so possibly anyone on the same network |
+
+No secret store is used: every credential lives on one member's machine.
+
+**None of them is in the repository.** `.gitignore` blocks `.env` and key files. On 2026-11-06, a search of the branch `l03/three-roads-into-bronze` for passwords, private keys and HMAC access IDs found nothing.
+
+## Long-lived key to revoke
+
+The connector writes to the bucket with an HMAC key created on Louise's own Google account, because students cannot create service accounts. Unlike a login, it never expires: it stays valid until someone deletes it.
+
+There is no command for it: `gcloud storage hmac` only manages the keys of service accounts. A user account's key is deleted in the console:
+
+1. Logged in as Louise, open the Interoperability tab of the Cloud Storage settings of the group's project: <https://console.cloud.google.com/storage/settings;tab=interoperability>
+2. In the section listing the access keys of your user account, delete the key used by Airbyte.
+
+A deleted key is invalid at once and cannot be recovered (Google Cloud documentation, "HMAC keys"). When to do it: as soon as the connector is no longer used, at the latest at the end of the course, and at once if the secret may have leaked.

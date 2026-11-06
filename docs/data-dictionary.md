@@ -278,12 +278,15 @@ know which road a table came from.
 | Road | Where in bronze | Tables | Columns it adds | Values |
 |---|---|---|---|---|
 | Hand landing, lesson 2 (`ingestion/land_export.py`) | `bronze/<table>/`, by `dt=` for the three dated tables | The 27 tables of the CSV export above | `_csv_index` | Text |
-| Connector (Airbyte) | `bronze/airbyte/<table>/` | `orders`, `order_items`, `review`, `product_reviews`, `product`, `customer_shipping`, `shipping_details`, and `customer` and `payment_details` without `pwd`, `card_no` and `cvv` | The four `_airbyte_*` columns below | Typed by Airbyte from the database's column types |
+| Connector (Airbyte) | `bronze/airbyte/<table>/`, not partitioned: one file per sync, named by the sync date (`YYYY_MM_DD_<epoch>_<n>.parquet`), so a query cannot skip by day (ADR-0003) | `orders`, `order_items`, `review`, `product_reviews`, `product`, `customer_shipping`, `shipping_details`, and `customer` and `payment_details` without `pwd`, `card_no` and `cvv` | The four `_airbyte_*` columns below | Typed by Airbyte from the database's column types |
 | Extractor (`ingestion/extract_orders.py`) | `bronze/extract/orders/dt=<order_date>/` | `orders` | None | Typed as the database returns them (integers, dates), not text |
 | Consumer (`ingestion/consume_clickstream.py`) | `bronze/clickstream/dt=<event_time day>/` | Clickstream events | `_kafka_partition`, `_kafka_offset` | Text, except those two integers |
 
 `orders` arrives by three roads: the lesson 2 landing, the connector and the
 extractor. Silver must pick one of them, or merge them by `order_id`.
+
+The warehouse tables loaded from the connector's road (lesson 4) are where
+`orders` gets partitioned by `order_date`, since its files in bronze are not.
 
 ### Columns added by the connector
 

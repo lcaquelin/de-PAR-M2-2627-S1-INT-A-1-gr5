@@ -66,6 +66,15 @@ The extractor uses `psycopg` 3.3.8, a database driver with hand-written SQL, no
 ORM. The consumer uses `confluent-kafka` 2.16.1. Versions are those installed
 on the platform machine on 2026-11-06; they are pinned in lesson 6.
 
+**Layout in bronze.** The extractor and the consumer follow ADR-0002: one
+`dt=` folder per day, of `order_date` and of `event_time`. The connector does
+not: Airbyte can only name its folders after the date of the sync, never after
+a column of the data, so its files stay flat under `bronze/airbyte/<table>/`, one
+file per sync. A folder per sync day would partition by a date nobody filters
+on. ADR-0002 therefore applies to the files we write ourselves; for the
+connector's tables, partitioning by `order_date` moves into the warehouse in
+lesson 4.
+
 All three roads run on one machine, the platform machine: each member's local
 stack generates its own orders after the export (only 155 of 539 later orders
 matched between two laptops), so bronze must be fed by one shop.
@@ -79,7 +88,9 @@ matched between two laptops), so bronze must be fed by one shop.
   - Corrections and deletes on the seven cursor tables never reach bronze,
     and nothing reports it.
   - Bronze has two shapes: Airbyte adds four `_airbyte_*` columns, the
-    extractor none (`docs/data-dictionary.md`).
+    extractor none (`docs/data-dictionary.md`). And two layouts: the
+    connector's files are not partitioned, so a query on them in bronze
+    reads every file.
   - Snapshots add a full copy of two tables every day.
 - **To watch:**
   - The platform machine must be on: missed runs catch up at wake, but

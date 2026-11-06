@@ -1,15 +1,22 @@
 """Consume the clickstream topic into bronze.
 
-Version 1: reads the events and checks each one against the JSON Schema of its
-schema_version. Nothing is written yet, and nothing is marked as read in
-Kafka, so it can be run again and again.
+Version 2: reads the events and checks each one against the JSON Schema of its
+schema_version. A rejected event is kept in bronze/_dlq/clickstream/ with the
+row, the reason and the time, and the reading goes on. Valid events are not
+written yet, and nothing is marked as read in Kafka.
+
+Credentials: Kafka settings and bucket name come from .env (never committed);
+access to the bucket comes from each member's own Google login
+(gcloud auth application-default login). Nothing secret is in this file.
 """
 
 import json
 import os
+from datetime import datetime, timezone
 
 from confluent_kafka import Consumer
 from dotenv import load_dotenv
+from google.cloud import storage
 from jsonschema import Draft202012Validator
 
 load_dotenv()
@@ -17,6 +24,11 @@ load_dotenv()
 # Square brackets: a missing variable fails immediately and loudly.
 BOOTSTRAP_SERVERS = os.environ["KAFKA_BOOTSTRAP_SERVERS"]
 TOPIC = os.environ["KAFKA_TOPIC"]
+PROJECT = os.environ["GCP_PROJECT_ID"]
+BUCKET = os.environ["GCS_BUCKET"]
+
+# Where rejected events are kept: the dead letter queue.
+DLQ_PREFIX = "bronze/_dlq/clickstream"
 
 # The consumer group: Kafka remembers, for each group, how far it has read.
 GROUP_ID = "bronze-clickstream"
@@ -73,6 +85,34 @@ def check_event(raw, validators):
     return event, None
 
 
+def write_to_dlq(bucket, message, reason):
+    """Keep a rejected event in the bucket, with the row, the reason and the time.
+
+    One small JSON file per rejected event, named after its Kafka partition and
+    offset. If the same event is rejected again (after a restart), the same
+    file is overwritten: the dead letter queue never holds it twice.
+    """
+    raw = message.value()
+    if raw is None:
+        row = None
+    else:
+        # Kept as text even if it is not valid UTF-8: broken bytes are replaced.
+        row = raw.decode("utf-8", errors="replace")
+    record = {
+        "row": row,
+        "reason": reason,
+        "rejected_at": datetime.now(timezone.utc).isoformat(),
+        "topic": message.topic(),
+        "partition": message.partition(),
+        "offset": message.offset(),
+    }
+    path = f"{DLQ_PREFIX}/p{message.partition()}-o{message.offset()}.json"
+    bucket.blob(path).upload_from_string(
+        json.dumps(record), content_type="application/json"
+    )
+    return path
+
+
 def make_consumer():
     """A Kafka consumer in our group, subscribed to the clickstream topic."""
     consumer = Consumer({
@@ -90,6 +130,7 @@ def make_consumer():
 
 def main():
     validators = load_validators()
+    bucket = storage.Client(project=PROJECT).bucket(BUCKET)
     consumer = make_consumer()
     accepted = 0
     rejected = 0
@@ -108,7 +149,9 @@ def main():
             event, reason = check_event(message.value(), validators)
             if event is None:
                 rejected = rejected + 1
+                path = write_to_dlq(bucket, message, reason)
                 print(f"{where}: REJECTED, {reason}")
+                print(f"  kept in gs://{BUCKET}/{path}")
             else:
                 accepted = accepted + 1
                 print(f"{where}: ok, {event['event_type']}")

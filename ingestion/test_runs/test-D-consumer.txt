@@ -10,9 +10,9 @@
 # - valid events are written to bronze/clickstream/, one Parquet file per
 #   event_time day in each batch;
 # - a batch is written at 1000 events, or after 60 seconds;
-# - the broken event sent in the DLQ test (test-dlq.txt) is rejected again,
-#   into the same file p1-o2311.json (overwritten, not duplicated), and the
-#   flow does not stop;
+# - the broken event sent in test C (test-C_dlq.txt) is rejected again, into
+#   the same file p1-o2311.json (overwritten, not duplicated), and the flow
+#   does not stop;
 # - in the second batch, 6 events land in dt=2026-09-15, a folder the first
 #   batch had already written to: late events add a file to an old folder.
 #   This is the cost of partitioning by event_time (consumer docstring, ADR-0003).
@@ -44,13 +44,18 @@ last batch done: 7 messages read, Kafka cursor moved
 # ---------------------------------------------------------------------------
 # Part 2 - Second run, straight after the first
 # Proves: Kafka's cursor was moved only after the files were written, so the
-# 4213 events above are not read again. Only new events arrive, written as a
-# small batch after about 60 seconds.
+# 4213 events above are not read again, and neither is the broken event
+# (0 rejected). Only new events arrive: 82 written after 60 seconds, then the
+# last 20 written on Ctrl+C.
 # ---------------------------------------------------------------------------
 PS C:\Documents\Pro\M2\Bootcamp\2_Data_engineering_Cloud_Infrastructure\Group_project\de-PAR-M2-2627-S1-INT-A-1-gr5> python ingestion/consume_clickstream.py
 reading topic clickstream on localhost:9092 (Ctrl+C to stop)
-# >>> PASTE HERE what the second run printed after the line above
-# >>> (wrote ... events, batch done, stopped by Ctrl+C, the counters)
+  wrote    82 events  gs://data-engineering-i1-g05/bronze/clickstream/dt=2026-09-17/part-20261106T014636442731.parquet
+batch done: 82 messages read, Kafka cursor moved
+stopped by Ctrl+C
+  wrote    20 events  gs://data-engineering-i1-g05/bronze/clickstream/dt=2026-09-17/part-20261106T014729843890.parquet
+last batch done: 20 messages read, Kafka cursor moved
+102 events accepted, 0 rejected
 
 # ---------------------------------------------------------------------------
 # Part 3 - The folders in the bucket

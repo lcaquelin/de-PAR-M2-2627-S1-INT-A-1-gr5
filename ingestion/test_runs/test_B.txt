@@ -1,0 +1,18 @@
+'''
+POSTGRES OFF then ON
+
+PS C:\Documents\Pro\M2\Bootcamp\2_Data_engineering_Cloud_Infrastructure\Group_project\de-PAR-M2-2627-S1-INT-A-1-gr5> python ingestion/extract_orders.py
+reading orders with order_id > 223222
+attempt 1/5 failed: connection timeout expired
+Multiple connection attempts failed. All failures were:
+- host: 'localhost', port: '5432', hostaddr: '::1': connection timeout expired
+- host: 'localhost', port: '5432', hostaddr: '127.0.0.1': connection timeout expired
+  retrying in 2 s
+attempt 2/5 failed: connection timeout expired
+Multiple connection attempts failed. All failures were:
+- host: 'localhost', port: '5432', hostaddr: '::1': connection timeout expired
+- host: 'localhost', port: '5432', hostaddr: '127.0.0.1': connection timeout expired
+  retrying in 4 s
+no new orders
+
+'''

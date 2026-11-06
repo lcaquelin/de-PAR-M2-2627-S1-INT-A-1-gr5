@@ -22,6 +22,7 @@ to the bucket comes from each member's own Google login
 import io
 import json
 import os
+import time
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -48,6 +49,33 @@ OUT_PREFIX = "bronze/extract/orders"
 # %s is filled in by psycopg itself, never by string formatting.
 # ">" not ">=": order_id is unique, so the last row read is never read again.
 SQL = "SELECT * FROM orders WHERE order_id > %s ORDER BY order_id"
+
+# Retry policy for the database connection.
+MAX_ATTEMPTS = 5            # give up after the 5th failed attempt
+FIRST_DELAY_SECONDS = 2     # wait 2 s, then 4, 8, 16: the delay doubles each time
+CONNECT_TIMEOUT_SECONDS = 10  # a host that never answers counts as a failure, not a hang
+
+
+def connect_with_retry():
+    """Open a database connection, retrying with a growing delay, then give up.
+
+    Only connection failures (OperationalError: database down, network cut,
+    wrong password) are retried. If the last attempt fails too, the error is
+    raised and the script stops. The cursor has not moved, so nothing is lost:
+    the next run starts again from the same order_id.
+    """
+    delay = FIRST_DELAY_SECONDS
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            return psycopg.connect(**CONNECTION, connect_timeout=CONNECT_TIMEOUT_SECONDS)
+        except psycopg.OperationalError as error:
+            if attempt == MAX_ATTEMPTS:
+                print(f"attempt {attempt}/{MAX_ATTEMPTS} failed, giving up")
+                raise  # re-raise the same error: the script stops loudly
+            print(f"attempt {attempt}/{MAX_ATTEMPTS} failed: {error}")
+            print(f"  retrying in {delay} s")
+            time.sleep(delay)
+            delay = delay * 2  # growing delay: 2, 4, 8, 16
 
 
 def read_cursor(bucket):
@@ -88,7 +116,7 @@ def main():
     cursor = read_cursor(bucket)
     print(f"reading orders with order_id > {cursor}")
 
-    with psycopg.connect(**CONNECTION) as conn, conn.cursor() as cur:
+    with connect_with_retry() as conn, conn.cursor() as cur:
         cur.execute(SQL, (cursor,))
         df = pd.DataFrame(cur.fetchall(), columns=[c.name for c in cur.description])
 

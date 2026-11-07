@@ -1,6 +1,6 @@
 # ADR-0003: Ingest the database by cursor and daily snapshot, the clickstream by stream; reject CDC for now
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-11-06
 - **Authors:** Dhia Ben Cheikh, Louise Caquelin
 - **Lesson:** L03
@@ -95,8 +95,9 @@ matched between two laptops), so bronze must be fed by one shop.
 - **To watch:**
   - The platform machine must be on: missed runs catch up at wake, but
     clickstream events older than Kafka's week are lost.
-  - Two HMAC keys exist (`docs/ingestion-failure-modes.md`); Louise's is no
-    longer needed.
+  - One HMAC key is left, Dhia's, used by the connector; it never expires
+    and is deleted at the end of the course (`docs/ingestion-failure-modes.md`).
+    Louise's was deleted on 2026-11-06.
   - No replication slot was left open.
 - **What would force a change:**
   - If the warehouse must reflect price corrections or cancelled orders, CDC,

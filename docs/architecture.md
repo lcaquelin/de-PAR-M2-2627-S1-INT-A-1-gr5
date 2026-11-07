@@ -80,7 +80,7 @@ built.
 |---|---|---|
 | [0001](adr/0001-target-architecture.md) | Two-tier: Cloud Storage for bronze, BigQuery for silver and gold | accepted |
 | [0002](adr/0002-bronze-layout.md) | Bronze as snappy Parquet, partitioned by day | accepted |
-| [0003](adr/0003-ingestion-modes.md) | Database by id cursor and daily snapshots, clickstream by stream; CDC rejected for now | proposed |
+| [0003](adr/0003-ingestion-modes.md) | Database by id cursor and daily snapshots, clickstream by stream; CDC rejected for now | accepted |
 
 ## Change log
 

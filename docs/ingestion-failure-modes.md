@@ -50,12 +50,12 @@ No secret store is used: every credential lives on one member's machine.
 
 ## Long-lived keys to revoke
 
-The connector writes to the bucket with an HMAC key created on a member's own Google account, because students cannot create service accounts. Unlike a login, such a key never expires: it stays valid until someone deletes it. Two exist:
+The connector writes to the bucket with an HMAC key created on a member's own Google account, because students cannot create service accounts. Unlike a login, such a key never expires: it stays valid until someone deletes it. Two were created; one is left:
 
 | Key | Owner | Created | Used by | Status |
 |---|---|---|---|---|
 | HMAC key of Dhia's user account | Dhia Ben Cheikh | 2026-11-06 | Airbyte on Dhia's machine, the connection in use | In use |
-| HMAC key of Louise's user account | Louise Caquelin | By 2026-11-05, the day of her partial sync | Airbyte on Louise's machine, the partial first sync | No longer needed: to delete now |
+| HMAC key of Louise's user account | Louise Caquelin | By 2026-11-05, the day of her partial sync | Airbyte on Louise's machine, the partial first sync | Deleted by Louise on 2026-11-06 |
 
 There is no command for them: `gcloud storage hmac` only manages the keys of service accounts. A user account's key is deleted in the console, by its owner:
 

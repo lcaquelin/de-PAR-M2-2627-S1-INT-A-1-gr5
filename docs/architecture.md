@@ -28,14 +28,14 @@ flowchart LR
     kafka[[Kafka<br/>clickstream]]
   end
 
-  subgraph ingestion[Ingestion, L03, run locally]
-    airbyte[Airbyte connector<br/>Incremental Append, every 24 h]
-    extract[extract_orders.py<br/>cursor on order_id<br/>not scheduled yet]
+  subgraph ingestion[Ingestion, L03, on one platform machine: Dhia's Mac]
+    airbyte[Airbyte connector, every 24 h<br/>7 tables: incremental, id cursor<br/>customer, product: full daily snapshot]
+    extract[extract_orders.py<br/>cursor on order_id<br/>daily at 06:00, launchd]
     consume[consume_clickstream.py<br/>JSON Schema check, at-least-once]
   end
 
   subgraph gcs[Cloud Storage, europe-west1]
-    bronze[(Bronze<br/>gs://data-engineering-i1-g05/bronze<br/>Parquet, snappy, dt= by day<br/>Standard, cooling to Archive)]
+    bronze[(Bronze<br/>gs://data-engineering-i1-g05/bronze<br/>Parquet, snappy, dt= by day<br/>except the connector: one file per sync<br/>Standard, cooling to Archive)]
   end
 
   subgraph bq[BigQuery, europe-west1]
@@ -88,4 +88,4 @@ built.
 |---|---|
 | L01 | First version: target architecture, planned |
 | L02 | Bronze built in the group bucket; external tables in `g05_bronze`; access and lifecycle noted |
-| L03 | Three roads into bronze replace the hand landing: the
+| L03 | Three roads into bronze replace the hand landing: the Airbyte connector, `extract_orders.py` and `consume_clickstream.py` with its schema and dead letter queue. Failure modes in [ingestion-failure-modes.md](ingestion-failure-modes.md) |

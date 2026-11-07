@@ -40,9 +40,9 @@ road copes on its own, without anyone touching a keyboard. Test outputs are in
 |---|---|---|---|
 | PostgreSQL user and password | Extractor | `.env` on each member's own machine, copied from `.env.example`, which holds names, not values | The member whose machine it is. The local database uses the public defaults of albert-marketplace (`postgres` / `postgres`), so this password protects nothing beyond that machine |
 | PostgreSQL user and password | Connector | The source settings of Airbyte, on Dhia's machine | Anyone who can open Airbyte on that machine |
-| Google login (Application Default Credentials) | Extractor, consumer | Each member's own login, created by `gcloud auth application-default login` and stored in their user profile (`%APPDATA%\gcloud\application_default_credentials.json` on Windows) | Only that member. It carries that member's own rights on the bucket, nothing more |
+| Google login (Application Default Credentials) | Extractor, consumer | Each member's own login, created by `gcloud auth application-default login` and stored in their user profile (`~/.config/gcloud/application_default_credentials.json` on macOS, `%APPDATA%\gcloud\application_default_credentials.json` on Windows). The scheduled jobs on the platform machine use Dhia's | Only that member. It carries that member's own rights on the bucket, nothing more |
 | HMAC key (access ID and secret) | Connector, to write into the bucket | The destination settings of Airbyte, on Dhia's machine | Anyone who can open Airbyte on that machine. It acts with Dhia's own rights on the bucket |
-| None | Consumer, reading Kafka | The local Kafka broker has no authentication | Anyone who can reach port 9092 of the machine: Docker publishes it on every network interface, so possibly anyone on the same network |
+| None | Consumer, reading Kafka | The local Kafka broker has no authentication | Anyone who can reach port 9092 or 29092 of the machine: Docker publishes both on every network interface, so possibly anyone on the same network |
 
 No secret store is used: every credential lives on one member's machine.
 

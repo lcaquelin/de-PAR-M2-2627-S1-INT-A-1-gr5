@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "clickstream.schema.json",
+  "title": "Clickstream event, schema_version 1",
+  "description": "One event of the clickstream topic, as published by the albert-marketplace load generator. consume_clickstream.py checks every event against this schema before writing it to bronze; an event that fails goes to bronze/_dlq/ with the reason.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "event_id",
+    "event_type",
+    "event_time",
+    "emitted_at",
+    "session_id",
+    "buyer_id"
+  ],
+  "properties": {
+    "schema_version": {
+      "description": "Version of the event's shape. This file describes version 1 only.",
+      "const": 1
+    },
+    "event_id": {
+      "description": "Unique id of the event, chosen by the producer.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "description": "What the buyer did.",
+      "enum": ["product_viewed", "added_to_cart", "order_placed"]
+    },
+    "event_time": {
+      "description": "When it happened in the shop, on the simulated clock (UTC).",
+      "type": "string",
+      "format": "date-time"
+    },
+    "emitted_at": {
+      "description": "When the producer sent it, on the real clock (UTC).",
+      "type": "string",
+      "format": "date-time"
+    },
+    "session_id": {
+      "description": "Id of the shopping session, shared by all its events.",
+      "type": "string",
+      "format": "uuid"
+    },
+        "buyer_id": {
+      "description": "The customer, customer.c_id in the database. Personal data.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "p_id": {
+      "description": "The product, product.p_id in the database.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 10
+    },
+    "price": {
+      "description": "Unit price of the product, in euros.",
+      "type": "number",
+      "minimum": 0
+    },
+    "qty": {
+      "description": "Number of units added to the cart.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "order_id": {
+      "description": "The order created by the checkout, orders.order_id in the database.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "payment_method": {
+      "description": "How the order was paid.",
+      "enum": ["Credit Card", "PayPal"]
+    },
+    "amount": {
+      "description": "Total paid for the order.",
+      "type": "number",
+      "minimum": 0
+    },
+    "currency": {
+      "description": "Currency of amount and prices. Always euros.",
+      "const": "EUR"
+    },
+    "items": {
+      "description": "The order lines.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["p_id", "qty", "price"],
+        "properties": {
+          "p_id": { "type": "string", "minLength": 1, "maxLength": 10 },
+          "qty": { "type": "integer", "minimum": 1 },
+          "price": { "type": "number", "minimum": 0 }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": { "properties": { "event_type": { "const": "product_viewed" } } },
+      "then": { "required": ["p_id", "price"] }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "added_to_cart" } } },
+      "then": { "required": ["p_id", "qty", "price"] }
+    },
+    {
+      "if": { "properties": { "event_type": { "const": "order_placed" } } },
+      "then": { "required": ["order_id", "payment_method", "amount", "currency", "items"] }
+    }
+  ]
+}

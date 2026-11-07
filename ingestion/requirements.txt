@@ -1,0 +1,8 @@
+# Libraries for the ingestion scripts (land_export.py, extract_orders.py, consume_clickstream.py)
+pandas
+pyarrow
+psycopg[binary]
+python-dotenv
+google-cloud-storage
+confluent-kafka
+jsonschema[format-nongpl]

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Keeps ingestion/consume_clickstream.py running on the platform machine:
+     started at login, restarted 60 s after it stops for any reason.
+     __HOME__ is replaced by the install command in README.md. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>fr.albertschool.g05.consume-clickstream</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__HOME__/albert-de/bin/python</string>
+    <string>-u</string>
+    <string>ingestion/consume_clickstream.py</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__HOME__/Projects/g05-platform</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>60</integer>
+  <key>StandardOutPath</key>
+  <string>__HOME__/Library/Logs/g05/consume-clickstream.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/Library/Logs/g05/consume-clickstream.log</string>
+</dict>
+</plist>

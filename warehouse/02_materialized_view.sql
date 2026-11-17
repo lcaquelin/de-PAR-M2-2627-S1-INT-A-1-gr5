@@ -1,26 +1,28 @@
--- L04 · Daily Revenue & Order Volume Materialized View (Group 05)
--- Pre-aggregates daily metrics for dashboard performance
+-- L04 · Daily Demand Materialized View (Group 05)
+-- Target dataset: `data-engineering-i1.g05_warehouse`
+-- Aggregates daily demand per product as specified in Deliverable 3.
+-- Note: Uses CREATE OR REPLACE so re-running does not break when base tables are recreated.
+-- BigQuery Materialized Views do not allow COUNT(DISTINCT); metrics rely on COUNT and SUM.
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS `data-engineering-i1.g05_warehouse.mv_daily_sales_summary`
-PARTITION BY purchase_date
-CLUSTER BY order_status
+CREATE OR REPLACE MATERIALIZED VIEW `data-engineering-i1.g05_warehouse.mv_daily_product_demand`
+PARTITION BY order_date
+CLUSTER BY p_id
 OPTIONS (
   enable_refresh = true,
   refresh_interval_minutes = 60,
-  description = "Materialized view pre-aggregating daily sales, order count, and freight value"
+  description = "Materialized view pre-aggregating daily product quantity and revenue"
 ) AS
 SELECT
-  DATE(o.order_purchase_timestamp) AS purchase_date,
-  o.order_status,
-  COUNT(DISTINCT o.order_id) AS total_orders,
-  SUM(oi.price) AS total_revenue,
-  SUM(oi.freight_value) AS total_freight,
-  COUNT(oi.order_item_id) AS total_items_sold
+  o.order_date,
+  oi.p_id,
+  COUNT(1) AS order_lines_count,
+  SUM(oi.qty) AS total_units_sold,
+  SUM(oi.price_at_purchase * oi.qty) AS total_revenue
 FROM
   `data-engineering-i1.g05_warehouse.orders` AS o
 JOIN
   `data-engineering-i1.g05_warehouse.order_items` AS oi
   ON o.order_id = oi.order_id
 GROUP BY
-  purchase_date,
-  order_status;
+  o.order_date,
+  oi.p_id;

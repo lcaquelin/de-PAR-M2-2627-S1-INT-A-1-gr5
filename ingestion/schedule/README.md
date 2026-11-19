@@ -14,6 +14,16 @@ Both run from a separate checkout, `~/Projects/g05-platform`, so that switching
 branches in the working copy never removes the scripts under a running job.
 That checkout holds its own `.env` (not committed).
 
+On the platform machine the company database listens on port **5433**, not
+5432: another Docker project on the same Mac (Langfuse) holds 5432. The port is
+set by `DB_PORT=5433` in `~/albert-marketplace/.env`, `PGPORT=5433` in the
+platform checkout's `.env`, and the port of Airbyte's source.
+
+The scripts' Google login (Application Default Credentials) must bill the
+class project: `gcloud auth application-default set-quota-project
+data-engineering-i1`. A new `gcloud auth application-default login` can pick
+another project, and then every write to the bucket fails with a 403.
+
 ## Install
 
 ```bash

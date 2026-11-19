@@ -12,7 +12,7 @@ Connection `postgres-to-bronze-airbyte`, created 2026-11-06 in Airbyte 2.4.0
 
 | Part | Setting |
 |---|---|
-| Source | PostgreSQL `marketplace` at `host.docker.internal:5432`, SSL disabled (local database, `ssl = off`), update method "user-defined cursor" |
+| Source | PostgreSQL `marketplace` at `host.docker.internal:5433` (5432 until 2026-11-19, see `ingestion/schedule/README.md`), SSL disabled (local database, `ssl = off`), update method "user-defined cursor" |
 | Destination | `gs://data-engineering-i1-g05/bronze/airbyte/`, region `europe-west1`, Parquet, SNAPPY |
 | Schedule | Every 24 hours |
 | Schema changes | Propagate field changes only |

@@ -29,16 +29,16 @@ When alerted about a slow or high-cost query:
 
 ### Case 2: Partition Pruning Failure (Full Table Scan)
 - **Console Click**: Check **Job Information** > **Bytes processed**.
-- **Evidence**: Query against `orders` reads ~4.8 MB instead of ~200 KB for a single-day query.
+- **Evidence**: Query against `orders` reads ~13.3 MB (full orders table scan across 222,644 rows) instead of ~380 KB for a single-month query.
 - **Rule out**: Look at the `WHERE` clause. Pruning fails if:
   - No filter on `order_date` is provided.
-  - A function is wrapped around the partition column (e.g., `EXTRACT(YEAR FROM order_date) = 2023` prevents BigQuery pruning).
-- **Action**: Rewrite filter to use direct date literals: `WHERE order_date BETWEEN '2023-01-01' AND '2023-01-31'`.
+  - A function is wrapped around the partition column (e.g., `EXTRACT(YEAR FROM order_date) = 2024` prevents BigQuery pruning).
+- **Action**: Rewrite filter to use direct date literals: `WHERE order_date BETWEEN '2024-01-01' AND '2024-01-31'`.
 
 ### Case 3: Ineffective Cluster Pruning
 - **Console Click**: Check **Execution Details** > Stage 1 Input Records.
 - **Evidence**: Stage input records equal total table records despite having a filter on product or buyer.
-- **Rule out**: Check if the filter predicate uses the cluster keys (`p_id`, `buyer_id`) in order. If filters only touch non-clustered attributes (e.g., `price_at_purchase`), clustering provides 0 pruning.
+- **Rule out**: Check if the filter predicate uses the cluster keys (`p_id`, `buyer_id` / `c_id`) in order. If filters only touch non-clustered attributes (e.g., `price_at_purchase`), clustering provides 0 pruning.
 - **Action**: Add primary cluster keys to filter predicates or join conditions.
 
 ### Case 4: Cartesian Product or Unbalanced Join
@@ -61,8 +61,9 @@ When alerted about a slow or high-cost query:
 
 ---
 
-## 3. Escalation Thresholds
-Escalate to the Data Engineering Lead if:
-1. A partitioned query continues to exceed **50 MB billed** despite applying partition and cluster bounds.
-2. The query stage diagram shows persistent memory exhaustion (**Data spilled to disk**) on joins between primary keys.
-3. Repetitive daily queries cannot be collapsed further; evaluate adding them to `warehouse/02_materialized_view.sql`.
+## 3. Cost Guardrails & Escalation Thresholds
+All analyst queries and BI connections should set `maximum_bytes_billed`:
+```sql
+-- Safe execution guardrail set to 100 MB:
+-- If a query accidentally does a full Cartesian scan exceeding 100 MB,
+-- BigQuery aborts it before charging.

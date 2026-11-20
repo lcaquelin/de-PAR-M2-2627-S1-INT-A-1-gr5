@@ -1,49 +1,54 @@
-# ADR 0004: BigQuery Warehouse Editions vs On-Demand Pricing
+# ADR 0004: Warehouse Edition & Pricing Model Selection
 
-- **Status**: Accepted
-- **Date**: 2026-03-24
-- **Author**: Group 05 Data Engineering Team
-- **Deciders**: Albert's Marketplace Data Engineering Team
+## Status
+Accepted
 
 ## Context
-Albert's Marketplace needs an analytical warehouse engine in Google Cloud Platform (GCP) located in the `europe-west1` (Belgium) region. As data ingestion transitions from raw Cloud Storage Parquet files (Bronze layer) to native BigQuery tables (Silver layer), we must establish a cost-effective pricing model for our query workload.
+Albert's Marketplace needs an analytical data warehouse built on Google BigQuery in region `europe-west1`. We evaluated two primary pricing models available in BigQuery Editions:
 
-Our data warehouse currently holds:
-- ~408,560 `order_items` rows (~18.2 MB compressed storage).
-- ~152,434 `orders` rows (~4.8 MB compressed storage).
-- ~100,000 `customer` rows (~5.8 MB compressed storage).
-- Dimension tables (`product`, `store`) accounting for < 10 MB.
+1. **BigQuery Standard Edition (Capacity-based)**:
+   - Cost: $0.044 per slot-hour (minimum 100 slots commitment when running).
+   - Flat monthly minimum (100 slots baseline 24/7):
+     $$\text{100 slots} \times \$0.044/\text{hour} \times 730\text{ hours/month} = \mathbf{\$3,212.00/\text{month}}$$
+   - Autoscale down to 0 slots with baseline slot reservations:
+     Even if baseline is capped at 16 slots with auto-scaling to absorb spikes during scheduled pipeline hours (assuming active ~10 hours per day):
+     $$16 \text{ slots} \times \$0.044 \times 10 \text{ hours/day} \times 30 \text{ days} \approx \mathbf{\$211.20/\text{month}}$$
 
-Total active warehouse storage is well under 100 MB. Analytical queries and scheduled dbt batch transformations run intermittently rather than continuously.
+2. **BigQuery On-Demand (Per-Query Analysis)**:
+   - Cost: **$7.50 per TiB** of data processed ($6.822 \times 10^{-12}$ per byte) in `europe-west1`.
+   - Free Tier: **1 TiB per month** of query data processing is included at $0 cost per billing account.
+
+### Workload Characteristics
+- Albert's Marketplace is an early-to-mid stage e-commerce platform.
+- Total warehouse footprint across all 4 native tables (`orders`, `order_items`, `customer`, `product`) is **~35 MB**.
+- Batch ingestion jobs run once daily; ad-hoc analytics and metric reporting occur intermittently during business hours.
+- Expected monthly query volume is **under 20 GB** of data scanned.
 
 ## Decision
-We choose the **BigQuery On-Demand Compute Pricing model** ($7.50 per TiB scanned in `europe-west1`) over **BigQuery Standard Edition** slot reservations ($0.044 per slot-hour, equivalent to ~$32.12/month per baseline of 100 slots).
+We select the **BigQuery On-Demand** pricing model.
 
-## Considered Options
-1. **On-Demand Compute**: Pay-per-query model based strictly on bytes scanned ($7.50 per TiB). Includes 1 TiB of free query processing per project per month.
-2. **BigQuery Standard Edition**: Baseline capacity reservation priced at $0.044/slot-hour ($32.12/month for minimum 100 slots).
+### Crossover Analysis
+To evaluate when Standard Edition becomes more cost-effective:
+- Assuming the lowest feasible committed slot footprint of Standard Edition costs approximately **$211.20/month**.
+- At the on-demand rate of $7.50 / TiB:
+  $$\frac{\$211.20}{\$7.50/\text{TiB}} \approx \mathbf{28.16\text{ TiB/month}}$$
+- Even if a minimal 4-slot commitment reservation could be achieved (~$29.20/month):
+  $$\frac{\$29.20 - \$0.00}{\$7.50/\text{TiB}} \approx \mathbf{3.89\text{ TiB/month}}$$
+  Accounting for the 1 TiB free tier, a project must scan over **4.89 TiB/month** before capacity-based Standard Edition becomes cheaper.
 
-## Crossover Math Analysis
-- **Standard Edition Base Monthly Cost**:
-  $$100 \text{ slots} \times \$0.044/\text{slot-hour} \times 730 \text{ hours/month} = \$3,212.00 \text{ (Autoscaling max cap)}$$
-  Even at a bare-minimum scaled-down active reservation of 1 baseline slot (or equivalent $32.12/month tier):
-- **Crossover Volume**:
-  $$\text{Break-even TiB} = \frac{\$29.20}{\$7.50/\text{TiB}} \approx 3.89 \text{ TiB/month}$$
-
-At our current warehouse footprint (~40 MB per full table scan across all tables), an analyst would need to execute over **100,000 unpartitioned full table scans per month** to reach 3.89 TiB. Our expected analytical workload scans less than 50 GB per month, resulting in **$0.00 billed** (falling completely within the GCP 1 TiB free monthly tier).
+At our warehouse footprint (~35 MB per full scan across all tables), an analyst would need to execute over **140,000 full unpruned table scans per month** to reach 4.89 TiB. Our expected analytical workload scans less than 20 GB per month, resulting in **$0.00 billed compute cost** under the free tier.
 
 ## Consequences
 - **Positive**:
-  - Near-zero compute cost during development and batch ELT cycles.
-  - Access to up to 2,000 bursting slots on-demand without paying idle capacity fees.
+  - Compute cost is $0.00 during normal monthly operations.
+  - Burst capability up to 2,000 slots without paying idle capacity fees.
 - **Negative / Risks**:
-  - Risk of unbounded queries causing unexpected costs if an analyst runs an unpruned Cartesian product.
+  - Risk of runaway queries (e.g., Cartesian joins) consuming quota.
 - **Mitigation Guardrails**:
-  - Enforce `maximum_bytes_billed` = 1,073,741,824 bytes (1 GiB) limit per job on all automated pipelines and client sessions.
-  - Use partition pruning and clustering to keep scans under 5 MB per analytical query.
+  - Enforce `maximum_bytes_billed = 104857600` (100 MB) on all ad-hoc and dashboard sessions.
+  - Require partition and cluster pruning on all large queries.
 
 ## Revision Triggers
 This decision must be formally re-evaluated if:
 1. Monthly query volume sustainably exceeds **3.5 TiB/month**.
-2. Workloads require workload management (reservation slot pools with priority queues between BI dashboards and batch dbt runs).
-3. BigQuery introduces mandatory editions pricing deprecating the on-demand tier for project-level billing.
+2. Query concurrency requires dedicated slot queuing for strict SLA guarantees.

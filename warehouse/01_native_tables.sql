@@ -1,11 +1,13 @@
 -- L04 · Native BigQuery Tables for Albert's Marketplace (Group 05)
 -- Target dataset: `data-engineering-i1.g05_warehouse` (region: europe-west1)
--- Source: `data-engineering-i1.g05_bronze` external Parquet tables
+-- Orders and order_items come from legacy bronze landing.
+-- Customer and product dimensions come from the Airbyte landing path (ADR-0003).
 
 -- =============================================================================
 -- 1. orders (Fact Table - Core Working Set)
--- Partitioned daily on order_date to enable partition pruning on date ranges.
--- Clustered by buyer_id to optimize customer activity and cohort lookups.
+-- 222,644 rows spanning 2023-09-15 to 2026-09-14.
+-- Partitioned daily on order_date to enable partition pruning on date filters.
+-- Clustered by buyer_id for fast customer history lookups.
 -- =============================================================================
 CREATE OR REPLACE TABLE `data-engineering-i1.g05_warehouse.orders`
 PARTITION BY order_date
@@ -25,9 +27,8 @@ FROM
 
 -- =============================================================================
 -- 2. order_items (Fact Table - Core Working Set)
--- Large transactional table (~408,560 rows).
--- Clustered by p_id (product id) and order_id to optimize joins with orders and product dimension.
--- Unpartitioned: order_items does not carry its own timestamp column.
+-- 408,560 rows.
+-- Clustered by p_id and order_id to optimize joins with orders and product dimension.
 -- =============================================================================
 CREATE OR REPLACE TABLE `data-engineering-i1.g05_warehouse.order_items`
 CLUSTER BY p_id, order_id
@@ -45,36 +46,41 @@ FROM
 
 -- =============================================================================
 -- 3. customer (Dimension Table - Working Set)
--- Clustered by buyer_id for fast point lookups and dimension joins.
--- Dimension tables have no partition column and must not use _PARTITIONDATE.
+-- Source: Airbyte bronze road (ADR-0003). Passwords excluded at extraction.
+-- Columns match data-dictionary.md: c_id, fname, lname, phone, email.
+-- Clustered by c_id for fast joins.
 -- =============================================================================
 CREATE OR REPLACE TABLE `data-engineering-i1.g05_warehouse.customer`
-CLUSTER BY buyer_id
+CLUSTER BY c_id
 OPTIONS (
-  description = "Native customer dimension clustered by buyer_id"
+  description = "Native customer dimension from Airbyte sync clustered by c_id"
 ) AS
 SELECT
-  buyer_id,
-  email,
-  buyer_postcode,
-  country
+  c_id,
+  fname,
+  lname,
+  phone,
+  email
 FROM
-  `data-engineering-i1.g05_bronze.customer`;
+  `data-engineering-i1.g05_bronze.airbyte_customer`;
 
 -- =============================================================================
 -- 4. product (Dimension Table - Working Set)
--- Clustered by p_id to accelerate inventory, catalog, and order_items joins.
--- Dimension tables have no partition column and must not use _PARTITIONDATE.
+-- Source: Airbyte bronze road (ADR-0003).
+-- Columns match data-dictionary.md: p_id, p_name, p_desc, price, qty, category_id.
+-- Clustered by p_id.
 -- =============================================================================
 CREATE OR REPLACE TABLE `data-engineering-i1.g05_warehouse.product`
 CLUSTER BY p_id
 OPTIONS (
-  description = "Native product dimension clustered by product p_id"
+  description = "Native product dimension from Airbyte sync clustered by p_id"
 ) AS
 SELECT
   p_id,
-  product_name,
-  category,
-  CAST(base_price AS NUMERIC) AS base_price
+  p_name,
+  p_desc,
+  CAST(price AS NUMERIC) AS price,
+  CAST(qty AS INT64) AS qty,
+  CAST(category_id AS INT64) AS category_id
 FROM
-  `data-engineering-i1.g05_bronze.product`;
+  `data-engineering-i1.g05_bronze.airbyte_product`;

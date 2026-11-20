@@ -1,8 +1,7 @@
 -- L04 · Daily Demand Materialized View (Group 05)
 -- Target dataset: `data-engineering-i1.g05_warehouse`
--- Aggregates daily demand per product as specified in Deliverable 3.
--- Note: Uses CREATE OR REPLACE so re-running does not break when base tables are recreated.
--- BigQuery Materialized Views do not allow COUNT(DISTINCT); metrics rely on COUNT and SUM.
+-- Aggregates daily demand per product.
+-- Note: Base tables must exist before creating the view.
 
 CREATE OR REPLACE MATERIALIZED VIEW `data-engineering-i1.g05_warehouse.mv_daily_product_demand`
 PARTITION BY order_date
@@ -10,7 +9,7 @@ CLUSTER BY p_id
 OPTIONS (
   enable_refresh = true,
   refresh_interval_minutes = 60,
-  description = "Materialized view pre-aggregating daily product quantity and revenue"
+  description = "Pre-aggregated daily product sales avoiding recurring joins"
 ) AS
 SELECT
   o.order_date,

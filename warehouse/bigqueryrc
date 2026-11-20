@@ -1,0 +1,12 @@
+# Default settings for the bq command line, group 05.
+# Install: cp warehouse/bigqueryrc ~/.bigqueryrc
+#     or:  bq --bigqueryrc="$PWD/warehouse/bigqueryrc" --project_id=data-engineering-i1 query ...
+# Every bq query then refuses to run above 50 MiB billed, unless a single
+# query overrides it with its own --maximum_bytes_billed.
+# Why 50 MiB: docs/warehouse-tuning.md, deliverable 7.
+# The project is not set here: the gcloud wrapper of bq replaces it with the
+# gcloud default project. Pass --project_id=data-engineering-i1 on every call.
+
+[query]
+--use_legacy_sql=false
+--maximum_bytes_billed=52428800

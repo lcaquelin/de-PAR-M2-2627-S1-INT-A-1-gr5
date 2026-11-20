@@ -218,11 +218,6 @@ it only applies where it is set. A query run in the console without the setting,
 or from a script that does not pass it, is not capped. The budget alert of
 lesson 9 is the other half.
 
-**Trap found while testing:** the `gcloud` wrapper of `bq` replaces any project
-written in the config file with the `gcloud` default project. On a machine whose
-default project is another course's, queries ran there. Pass
-`--project_id=data-engineering-i1` on every call.
-
 ## Deliverables 5 and 6
 
 - On demand or capacity: [`docs/adr/0004-warehouse-pricing.md`](adr/0004-warehouse-pricing.md)

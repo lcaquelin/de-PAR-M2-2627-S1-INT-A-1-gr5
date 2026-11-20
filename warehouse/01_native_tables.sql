@@ -1,86 +1,67 @@
--- L04 · Native BigQuery Tables for Albert's Marketplace (Group 05)
--- Target dataset: `data-engineering-i1.g05_warehouse` (region: europe-west1)
--- Orders and order_items come from legacy bronze landing.
--- Customer and product dimensions come from the Airbyte landing path (ADR-0003).
+-- L04 · The working set, loaded into native BigQuery tables (group 05)
+-- Dataset: data-engineering-i1.g05_warehouse (europe-west1)
+-- Source: the connector's road in bronze, through the external tables of
+-- 00_bronze_airbyte_external.sql (ADR-0003).
+-- Run with: bq query --use_legacy_sql=false < warehouse/01_native_tables.sql
+--
+-- Loaded as landed: duplicate copies from the connector stay (removed in
+-- lesson 5), and _airbyte_extracted_at is kept so that lesson 5 can keep the
+-- latest copy. Columns are listed by name: what the three queries in
+-- docs/warehouse-tuning.md need, and nothing personal they do not need.
+-- Money arrives as FLOAT from Airbyte and is cast to NUMERIC here.
 
--- =============================================================================
--- 1. orders (Fact Table - Core Working Set)
--- 222,644 rows spanning 2023-09-15 to 2026-09-14.
--- Partitioned daily on order_date to enable partition pruning on date filters.
--- Clustered by buyer_id for fast customer history lookups.
--- =============================================================================
+-- orders: filtered by date in every question, so partitioned by order_date.
+-- Clustered by buyer_id for the customer-history question.
 CREATE OR REPLACE TABLE `data-engineering-i1.g05_warehouse.orders`
 PARTITION BY order_date
 CLUSTER BY buyer_id
-OPTIONS (
-  description = "Native orders table partitioned daily by order_date and clustered by buyer_id",
-  require_partition_filter = FALSE
-) AS
+OPTIONS (description = "Orders from the connector's road, as landed (duplicates kept). Partitioned by order_date, clustered by buyer_id.")
+AS
 SELECT
-  CAST(order_id AS INT64) AS order_id,
+  order_id,
   buyer_id,
-  CAST(discount_id AS INT64) AS discount_id,
-  CAST(payment_id AS INT64) AS payment_id,
-  PARSE_DATE('%Y-%m-%d', order_date) AS order_date
-FROM
-  `data-engineering-i1.g05_bronze.orders`;
+  payment_id,
+  discount_id,
+  order_date,
+  _airbyte_extracted_at
+FROM `data-engineering-i1.g05_bronze.airbyte_orders`;
 
--- =============================================================================
--- 2. order_items (Fact Table - Core Working Set)
--- 408,560 rows.
--- Clustered by p_id and order_id to optimize joins with orders and product dimension.
--- =============================================================================
+-- order_items: has no date of its own. order_date is copied in from orders at
+-- load (every copy of an order has the same date), so the lines can be
+-- partitioned the same way. Clustered by p_id for per-product questions.
 CREATE OR REPLACE TABLE `data-engineering-i1.g05_warehouse.order_items`
-CLUSTER BY p_id, order_id
-OPTIONS (
-  description = "Native order items table clustered by product p_id and order_id",
-  require_partition_filter = FALSE
-) AS
-SELECT
-  CAST(order_id AS INT64) AS order_id,
-  p_id,
-  CAST(qty AS INT64) AS qty,
-  CAST(price_at_purchase AS NUMERIC) AS price_at_purchase
-FROM
-  `data-engineering-i1.g05_bronze.order_items`;
-
--- =============================================================================
--- 3. customer (Dimension Table - Working Set)
--- Source: Airbyte bronze road (ADR-0003). Passwords excluded at extraction.
--- Columns match data-dictionary.md: c_id, fname, lname, phone, email.
--- Clustered by c_id for fast joins.
--- =============================================================================
-CREATE OR REPLACE TABLE `data-engineering-i1.g05_warehouse.customer`
-CLUSTER BY c_id
-OPTIONS (
-  description = "Native customer dimension from Airbyte sync clustered by c_id"
-) AS
-SELECT
-  c_id,
-  fname,
-  lname,
-  phone,
-  email
-FROM
-  `data-engineering-i1.g05_bronze.airbyte_customer`;
-
--- =============================================================================
--- 4. product (Dimension Table - Working Set)
--- Source: Airbyte bronze road (ADR-0003).
--- Columns match data-dictionary.md: p_id, p_name, p_desc, price, qty, category_id.
--- Clustered by p_id.
--- =============================================================================
-CREATE OR REPLACE TABLE `data-engineering-i1.g05_warehouse.product`
+PARTITION BY order_date
 CLUSTER BY p_id
-OPTIONS (
-  description = "Native product dimension from Airbyte sync clustered by p_id"
-) AS
+OPTIONS (description = "Order lines from the connector's road, as landed (duplicates kept), with the order's order_date. Partitioned by order_date, clustered by p_id.")
+AS
+SELECT
+  i.order_id,
+  i.p_id,
+  i.qty,
+  CAST(i.price_at_purchase AS NUMERIC) AS price_at_purchase,
+  o.order_date,
+  i._airbyte_extracted_at
+FROM `data-engineering-i1.g05_bronze.airbyte_order_items` AS i
+JOIN (
+  SELECT DISTINCT order_id, order_date
+  FROM `data-engineering-i1.g05_bronze.airbyte_orders`
+) AS o
+  USING (order_id);
+
+-- product: the connector copies the whole catalogue at every sync. Each copy
+-- is a partition (synced_on), so "the current catalogue" is a filter on the
+-- latest partition. p_desc is left out: no question reads it.
+CREATE OR REPLACE TABLE `data-engineering-i1.g05_warehouse.product`
+PARTITION BY synced_on
+CLUSTER BY p_id
+OPTIONS (description = "Catalogue snapshots from the connector, one partition per sync day (synced_on). Clustered by p_id.")
+AS
 SELECT
   p_id,
   p_name,
-  p_desc,
+  category_id,
   CAST(price AS NUMERIC) AS price,
-  CAST(qty AS INT64) AS qty,
-  CAST(category_id AS INT64) AS category_id
-FROM
-  `data-engineering-i1.g05_bronze.airbyte_product`;
+  qty,
+  DATE(_airbyte_extracted_at) AS synced_on,
+  _airbyte_extracted_at
+FROM `data-engineering-i1.g05_bronze.airbyte_product`;

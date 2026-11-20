@@ -16,8 +16,11 @@ line with the GDPR.
 
 ## Target architecture
 
-Status at L03: **bronze is built and fed by three roads**: a connector, a
-hand-written extractor and a stream consumer. Every other box is planned and
+Status at L04: **bronze is built and fed by three roads**: a connector, a
+hand-written extractor and a stream consumer. **The working set is loaded into
+native BigQuery tables** (`g05_warehouse`), partitioned by day, with a
+materialised view for daily demand and a cap on every query
+([warehouse-tuning.md](warehouse-tuning.md)). Every other box is planned and
 names the lesson that builds it. The L02 hand landing (`land_export.py`) was a
 one-off: its files stay in `bronze/<table>/`.
 
@@ -39,7 +42,8 @@ flowchart LR
   end
 
   subgraph bq[BigQuery, europe-west1]
-    ext[g05_bronze<br/>external tables, L02]
+    ext[g05_bronze<br/>external tables over the bucket<br/>L02 landing, Airbyte road]
+    wh[(g05_warehouse, L04<br/>orders, order_items, product: native,<br/>partitioned by day, duplicates kept<br/>mv_daily_demand<br/>capped at 50 MiB per query)]
     silver[(Silver<br/>dbt staging<br/>L05)]
     gold[(Gold<br/>star schemas<br/>L05)]
   end
@@ -51,8 +55,10 @@ flowchart LR
   extract -- "orders: bronze/extract/" --> bronze
   consume -- "valid events: bronze/clickstream/, rejected: bronze/_dlq/" --> bronze
   bronze -. "read in place" .-> ext
-  bronze -- "load (L04)" --> silver
+  ext -- "load the working set (L04)" --> wh
+  bronze -- "dbt (L05)" --> silver
   silver --> gold
+  wh --> analysts
   gold --> analysts[Analysts<br/>reports]
   gold --> ml[ML team<br/>fct_daily_demand]
 ```
@@ -81,6 +87,7 @@ built.
 | [0001](adr/0001-target-architecture.md) | Two-tier: Cloud Storage for bronze, BigQuery for silver and gold | accepted |
 | [0002](adr/0002-bronze-layout.md) | Bronze as snappy Parquet, partitioned by day | accepted |
 | [0003](adr/0003-ingestion-modes.md) | Database by id cursor and daily snapshots, clickstream by stream; CDC rejected for now | accepted |
+| [0004](adr/0004-warehouse-pricing.md) | BigQuery on demand, capped at 50 MiB per query; no capacity commitment | proposed |
 
 ## Change log
 
@@ -89,3 +96,4 @@ built.
 | L01 | First version: target architecture, planned |
 | L02 | Bronze built in the group bucket; external tables in `g05_bronze`; access and lifecycle noted |
 | L03 | Three roads into bronze replace the hand landing: the Airbyte connector, `extract_orders.py` and `consume_clickstream.py` with its schema and dead letter queue. Failure modes in [ingestion-failure-modes.md](ingestion-failure-modes.md) |
+| L04 | The working set (`orders`, `order_items`, `product`) loaded from the Airbyte road into native tables in `g05_warehouse`, partitioned by day; `mv_daily_demand`; a 50 MiB cap per query. Measured in [warehouse-tuning.md](warehouse-tuning.md), pricing in ADR-0004, runbook in [runbooks/slow-query.md](runbooks/slow-query.md) |

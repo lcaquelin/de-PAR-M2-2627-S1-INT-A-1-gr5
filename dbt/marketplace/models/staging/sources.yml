@@ -1,0 +1,21 @@
+version: 2
+
+sources:
+  - name: g05_bronze
+    database: data-engineering-i1
+    schema: g05_bronze
+    tables:
+      - name: carrier
+      - name: cart
+      - name: cart_items
+      - name: category
+      - name: clickstream
+      - name: customer
+      - name: daily_deals
+      - name: discount
+      - name: order_items
+      - name: orders
+      - name: payment
+      - name: payment_details
+      - name: product
+      - name: product_reviews

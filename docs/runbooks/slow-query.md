@@ -1,69 +1,156 @@
-# Runbook: Diagnosing and Remedying Slow or Costly BigQuery Queries
+# Runbook: a query got slow
 
-## Objective
-This runbook provides on-call data engineers and analysts with step-by-step diagnostic workflows to identify, troubleshoot, and fix slow or unexpectedly expensive BigQuery queries against the Albert's Marketplace warehouse (`g05_warehouse`).
+A question on `g05_warehouse` that took two seconds now takes two minutes, or
+costs far more than it did. Work down the steps in order: the cheapest and most
+likely come first. Each one says what it rules in or out and where to go next.
+Stop at the first step that explains it.
 
----
+**You need:** the job ID of the slow run, and if you can find it, the job ID of
+an earlier run that was fast. Every number below for "normal" was measured on
+2026-11-20 (`docs/warehouse-tuning.md`).
 
-## 1. Initial Diagnostic Procedure
-When alerted about a slow or high-cost query:
+**Where jobs are:** BigQuery in the console → the **Job history** panel at the
+bottom → **Personal history** (your runs) or **Project history** (everyone's) →
+click the job. Or from a terminal:
 
-1. Open the [Google Cloud BigQuery Console](https://console.cloud.google.com/bigquery).
-2. In the bottom panel, click **Project History** (or **Personal History**).
-3. Locate the offending query by Job ID or start time and click on it.
-4. Click the **Execution Details** tab.
-5. Inspect the following three primary indicators:
-   - **Elapsed time vs. Slot time**: High slot time with low elapsed time indicates healthy parallel processing. High elapsed time with low slot time indicates waiting/skew/I/O bottlenecks.
-   - **Bytes processed vs. Bytes billed**: Confirms whether partitions were pruned or if a full scan occurred.
-   - **Execution Graph**: Highlights which stage (Input, Join, Aggregate, Output) took the longest duration or produced data spills.
+```bash
+bq --project_id=data-engineering-i1 --location=europe-west1 show -j <job_id>
+```
 
----
+To list recent runs of the same query with their bytes and cache status:
 
-## 2. Six Diagnostic Cases and Actions
-
-### Case 1: Query Result Cached vs. Uncached Performance
-- **Console Click**: Check **Job Information** > **Result reuse**.
-- **Evidence**: If it says "Cached", bytes processed is 0 B and execution is under 100 ms. If cache is invalid, execution time jumps to normal scan latency.
-- **Rule out**: Ensure performance benchmarking is performed with **Enable cached results unchecked** in Query Settings.
-- **Action**: Explain to reporting users that cache is invalidated whenever underlying tables change. Do not rely on cache for SLA guarantees.
-
-### Case 2: Partition Pruning Failure (Full Table Scan)
-- **Console Click**: Check **Job Information** > **Bytes processed**.
-- **Evidence**: Query against `orders` reads ~13.3 MB (full orders table scan across 222,644 rows) instead of ~380 KB for a single-month query.
-- **Rule out**: Look at the `WHERE` clause. Pruning fails if:
-  - No filter on `order_date` is provided.
-  - A function is wrapped around the partition column (e.g., `EXTRACT(YEAR FROM order_date) = 2024` prevents BigQuery pruning).
-- **Action**: Rewrite filter to use direct date literals: `WHERE order_date BETWEEN '2024-01-01' AND '2024-01-31'`.
-
-### Case 3: Ineffective Cluster Pruning
-- **Console Click**: Check **Execution Details** > Stage 1 Input Records.
-- **Evidence**: Stage input records equal total table records despite having a filter on product or buyer.
-- **Rule out**: Check if the filter predicate uses the cluster keys (`p_id`, `buyer_id` / `c_id`) in order. If filters only touch non-clustered attributes (e.g., `price_at_purchase`), clustering provides 0 pruning.
-- **Action**: Add primary cluster keys to filter predicates or join conditions.
-
-### Case 4: Cartesian Product or Unbalanced Join
-- **Console Click**: Open **Execution Graph** and select the `JOIN` stage.
-- **Evidence**: Output rows from the stage are exponentially higher than input rows (e.g., inputs are 10,000 rows, but output is 5,000,000 rows).
-- **Rule out**: Missing or duplicate join keys between `orders` and `order_items`.
-- **Action**: Ensure joins match on primary keys (`ON o.order_id = oi.order_id`).
-
-### Case 5: Slot Starvation / Resource Contention
-- **Console Click**: Execution Details > **Slot Execution** chart.
-- **Evidence**: High **Wait time** (yellow/orange bar) while **Compute time** is tiny.
-- **Rule out**: Check concurrent jobs in Project History.
-- **Action**: Stagger scheduled ELT queries and dbt runs away from interactive peak usage hours.
-
-### Case 6: Excessive Column Projection (`SELECT *`)
-- **Console Click**: In **Job Information**, check **Bytes processed**.
-- **Evidence**: Query reads 5x to 10x more bytes than required for the analysis.
-- **Rule out**: Inspect the query body for `SELECT *`.
-- **Action**: Explicitly select only required analytical columns (`p_id`, `qty`, `order_date`). BigQuery charges per columnar bytes read.
-
----
-
-## 3. Cost Guardrails & Escalation Thresholds
-All analyst queries and BI connections should set `maximum_bytes_billed`:
 ```sql
--- Safe execution guardrail set to 100 MB:
--- If a query accidentally does a full Cartesian scan exceeding 100 MB,
--- BigQuery aborts it before charging.
+SELECT job_id, creation_time, total_bytes_processed, cache_hit,
+       TIMESTAMP_DIFF(end_time, start_time, MILLISECOND) AS ms
+FROM `region-europe-west1`.INFORMATION_SCHEMA.JOBS_BY_USER
+WHERE query LIKE '%order_items%'          -- a piece of the slow query's text
+ORDER BY creation_time DESC
+LIMIT 20;
+```
+
+## 1 · Was the fast run cached?
+
+**Check:** open the fast run → **Job information** → *Bytes processed*. Or the
+`cache_hit` column of the query above.
+
+- **0 B processed, or `cache_hit = true`:** the "fast" run never read the
+  table; it returned a stored result. **Nothing is wrong.** The slow run is the
+  real speed. Compare against a run with *Use cached results* unticked
+  (*More → Query settings*) or `bq query --nouse_cache`. **Stop here.**
+- **Bytes above 0, `cache_hit = false`:** the comparison is fair. Go to 2.
+
+Most reports of "it got slower" end here: it was never that fast.
+
+## 2 · Did the bytes processed jump?
+
+**Check:** the slow and fast runs' *Bytes processed*, side by side.
+
+- **Bytes jumped** (several times more for the same question): the query reads
+  more data than before. Go to 3.
+- **Bytes about the same:** the query reads what it always read; the time went
+  elsewhere. Skip to 5.
+
+Do not judge by seconds alone. At our size the run time is noise: Q1 took 588 ms
+tuned and 182 ms untuned (jobs `g05_l04_Q1_tuned_20261120_161014`,
+`g05_l04_Q1_untuned_20261120_161016`) while reading 24 times less. Bytes and
+stage times are the evidence.
+
+## 3 · Did the query lose its partition filter?
+
+**Check:** open the slow run → **Query** (the SQL that ran). Find the filter on
+the table's partition column:
+
+| Table | Partition column | Normal one-month read |
+|---|---|---|
+| `orders` | `order_date` | 369,122 bytes (full table: 15,267,324) |
+| `order_items` | `order_date` | a quarter: 1,957,648 bytes (full: 28,423,912) |
+| `product` | `synced_on` | one sync: 6,906,451 bytes (all syncs: 27,625,804) |
+
+- **No filter on that column:** every partition is read. Add one. **Stop.**
+- **The column is wrapped in something** (`FORMAT_DATE(...)`, `CAST(...)`,
+  `EXTRACT(...)`, or compared with a subquery such as
+  `= (SELECT MAX(order_date) ...)`): BigQuery cannot work out which partitions
+  to skip before reading, so it reads them all. Rewrite with the bare column and
+  literal dates: `WHERE order_date BETWEEN '2026-07-01' AND '2026-09-30'`.
+  **Stop.**
+- **Proof before running it:** a dry run gives the bytes without running or
+  billing: `bq ... query --dry_run '<sql>'` (in the console, the estimate at the
+  top right of the editor).
+- **The filter is fine:** go to 4.
+
+## 4 · Did the table outgrow its layout, or lose its view?
+
+**Check the partitions:**
+
+```sql
+SELECT table_name, COUNT(*) AS partitions, CAST(AVG(total_rows) AS INT64) AS avg_rows
+FROM `data-engineering-i1.g05_warehouse.INFORMATION_SCHEMA.PARTITIONS`
+GROUP BY table_name;
+```
+
+Normal on 2026-11-20: `orders` 1,108 partitions of 363 rows on average,
+`order_items` 1,108 of 583, `product` 4 of 42,858.
+
+- **Partition count or average size moved a lot** (a partition holds far more
+  rows than usual, or rows landed in a `__NULL__` partition because the date
+  was missing): the grain no longer suits the table. Report the numbers; it is a
+  layout decision (go to "Escalate").
+- **Normal:** check the view. Open the slow run → **Job information**, or
+  `bq show --format=prettyjson -j <id>` and look for `materializedViewStatistics`.
+  Q1 normally reads 1,179,992 bytes because BigQuery answers it from
+  `mv_daily_demand` (`"chosen": true`). Without the view it reads 1,957,648.
+  - **The view is not chosen** and the fast run used it: the view is stale or
+    invalid. Re-running `01_native_tables.sql` invalidates it. Run
+    `warehouse/02_materialized_view.sql` again. **Stop.**
+  - **Otherwise:** go to 5.
+
+## 5 · Does one stage dominate?
+
+**Check:** open the slow run → **Execution details**. Each stage has a bar for
+its time. Find the stage whose time is far above its neighbours. Terminal:
+`bq show --format=prettyjson -j <id>`, `queryPlan`, compare `computeMsMax` and
+`slotMs` between stages.
+
+- **One stage takes most of the time:** note its name (a join, an aggregate,
+  a sort). Go to 6 to see whether it is skew.
+- **All stages grew together:** more data is flowing through everything. Go to 7.
+
+## 6 · Is that stage skewed?
+
+**Check:** in that stage's details, compare the **average** and the **maximum**
+time of its workers (`computeMsAvg` and `computeMsMax` in `queryPlan`).
+
+- **Max far above average** (several times): one worker got most of the rows,
+  usually one key with a huge share of a join or a `GROUP BY` (a `buyer_id` or
+  `p_id` that is NULL or a default value on many rows). Find the key:
+  `SELECT key, COUNT(*) ... GROUP BY key ORDER BY 2 DESC LIMIT 10`. Filter it out
+  or handle it separately. **Stop.**
+- **Max close to average:** the stage is evenly slow. Go to 7.
+
+## 7 · Did the data change shape?
+
+**Check:** in **Execution details**, the **records read** and **records
+written** of the first and last stages, for the slow and the fast runs of the
+same query (`recordsRead`, `recordsWritten` in `queryPlan`).
+
+- **Records in jumped for the same filter:** more rows arrived for those days
+  than before. A road into bronze may have resent data: compare
+  `COUNT(*)` with `COUNT(DISTINCT order_id)` on the days concerned. Report it to
+  whoever owns ingestion. **Stop.**
+- **Records out jumped** (far more rows leave a join than enter it): a join key
+  is no longer unique, so rows multiply. Typical here: joining `product` without
+  `synced_on`, which matches every sync's copy of a product. **Stop.**
+
+## Escalate
+
+Stop and hand over when:
+
+- you reach the end of step 7 with no explanation, or
+- the fix means changing a table's partitioning or clustering, or the 50 MiB
+  cap in `warehouse/bigqueryrc`, or
+- you have spent 30 minutes.
+
+Hand over to the warehouse owner (lesson 4 in the team's ownership list) with:
+both job IDs, the step you reached, and what each step showed. Do not raise
+the cap to make a query pass: a query that needs more than 50 MiB on these
+tables is almost always a missing filter (step 3).

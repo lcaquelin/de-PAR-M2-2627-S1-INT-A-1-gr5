@@ -2,7 +2,8 @@
 -- Each variant removes one change from the final tables of
 -- 01_native_tables.sql, so that every change is measured on its own.
 -- Same rows and columns as the final tables; only the layout differs.
--- They are dropped once measured (last statement, run separately).
+-- Kept until the lesson 4 review is merged, so that the reviewer can re-run
+-- the measurements; then dropped with the statements at the end of this file.
 
 -- No partitioning, no clustering.
 CREATE OR REPLACE TABLE `data-engineering-i1.g05_warehouse.tuning_orders_flat` AS
@@ -50,3 +51,14 @@ CREATE OR REPLACE TABLE `data-engineering-i1.g05_warehouse.tuning_order_items_cl
 CLUSTER BY p_id AS
 SELECT order_id, p_id, qty, price_at_purchase, order_date, _airbyte_extracted_at
 FROM `data-engineering-i1.g05_warehouse.order_items`;
+
+-- After the review, drop the variants (run separately, not with the rest):
+-- DROP TABLE `data-engineering-i1.g05_warehouse.tuning_orders_flat`;
+-- DROP TABLE `data-engineering-i1.g05_warehouse.tuning_orders_by_month`;
+-- DROP TABLE `data-engineering-i1.g05_warehouse.tuning_orders_by_day`;
+-- DROP TABLE `data-engineering-i1.g05_warehouse.tuning_orders_clustered_only`;
+-- DROP TABLE `data-engineering-i1.g05_warehouse.tuning_order_items_flat`;
+-- DROP TABLE `data-engineering-i1.g05_warehouse.tuning_order_items_by_day`;
+-- DROP TABLE `data-engineering-i1.g05_warehouse.tuning_order_items_clustered_only`;
+-- DROP TABLE `data-engineering-i1.g05_warehouse.tuning_product_flat`;
+-- DROP TABLE `data-engineering-i1.g05_warehouse.tuning_product_by_sync`;

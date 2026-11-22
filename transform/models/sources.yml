@@ -1,0 +1,89 @@
+version: 2
+
+# Bronze, as dbt reads it: the external tables over the connector's road
+# (ADR-0003), created by warehouse/00_bronze_airbyte_external.sql. Nothing here
+# reads the frozen L02 export, whose last order is dated 2026-09-14.
+#
+# Every table is loaded by Airbyte, one sync every 24 hours, so every table has
+# a freshness threshold, measured on _airbyte_extracted_at (when Airbyte read
+# the row). Each threshold says below what decided it.
+
+sources:
+  - name: bronze
+    database: data-engineering-i1
+    schema: g05_bronze
+    description: "Parquet files written by Airbyte under gs://data-engineering-i1-g05/bronze/airbyte/, one sync every 24 hours."
+    config:
+      loaded_at_field: _airbyte_extracted_at
+    tables:
+      - name: airbyte_orders
+        description: "orders, Incremental Append on order_id."
+        config:
+          # Warn after 26 hours: one sync is late, with 2 hours of slack for a
+          # slow run. Error after 50 hours: two syncs are missed, so
+          # fct_daily_demand, which the ML team reads once a day, lacks a whole
+          # day of orders.
+          freshness:
+            warn_after: {count: 26, period: hour}
+            error_after: {count: 50, period: hour}
+
+      - name: airbyte_order_items
+        description: "order_items, Incremental Append on order_id."
+        config:
+          # Same numbers as orders, for the same reason: an order's lines are
+          # synced with it, and the demand counts units from these lines.
+          freshness:
+            warn_after: {count: 26, period: hour}
+            error_after: {count: 50, period: hour}
+
+      - name: airbyte_product
+        description: "product, Full refresh Append: every sync adds a full copy of the catalogue."
+        config:
+          # Warn after 3 days, error after 7: dim_product only gives names,
+          # categories and the catalogue price. A few days late, it still
+          # describes every product sold except new ones, which the
+          # relationships test then flags; a week late, the catalogue prices in
+          # gold are a week old.
+          freshness:
+            warn_after: {count: 3, period: day}
+            error_after: {count: 7, period: day}
+
+      - name: airbyte_customer_shipping
+        description: "customer_shipping, Incremental Append on address_id."
+        config:
+          # Warn after 3 days, error after 7: a late address only affects the
+          # first orders of new customers, counted under country 'Unknown' until
+          # it arrives; after a week, that share starts to move the country
+          # split the ML team forecasts on.
+          freshness:
+            warn_after: {count: 3, period: day}
+            error_after: {count: 7, period: day}
+
+      - name: airbyte_shipping_details
+        description: "shipping_details, Incremental Append on address_id."
+        config:
+          # Same numbers as customer_shipping, for the same reason: the two
+          # tables are synced together, and the country comes from this one.
+          freshness:
+            warn_after: {count: 3, period: day}
+            error_after: {count: 7, period: day}
+
+      - name: airbyte_review
+        description: "review, Incremental Append on review_id."
+        config:
+          # Warn after 7 days, error after 14: a product's average rating rests
+          # on all its past reviews (111,322 in the export), so a week without
+          # new ones barely moves it; after two weeks, the products launched in
+          # between show no rating at all in dim_product.
+          freshness:
+            warn_after: {count: 7, period: day}
+            error_after: {count: 14, period: day}
+
+      - name: airbyte_product_reviews
+        description: "product_reviews, Incremental Append on review_id: which product each review is about."
+        config:
+          # Same numbers as review, for the same reason: a review only counts
+          # for a product once this link has arrived too.
+          freshness:
+            warn_after: {count: 7, period: day}
+            error_after: {count: 14, period: day}

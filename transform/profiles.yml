@@ -1,0 +1,21 @@
+# How dbt connects to BigQuery. There is no secret in this file: dbt logs in
+# with your own Google account (Application Default Credentials), like the
+# ingestion scripts. Log in once with: gcloud auth application-default login
+# dbt finds this file because you run it from this folder (transform).
+marketplace:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: data-engineering-i1
+      # Bill every query to the class project, whichever project your Google
+      # login picked last (see ingestion/schedule/README.md).
+      quota_project: data-engineering-i1
+      # Default dataset. Staging and intermediate models land here, marts in
+      # g05_gold (dbt_project.yml and macros/generate_schema_name.sql).
+      dataset: g05_silver
+      location: europe-west1
+      threads: 4
+      job_execution_timeout_seconds: 300
+      priority: interactive

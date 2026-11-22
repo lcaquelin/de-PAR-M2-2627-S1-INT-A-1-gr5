@@ -1,8 +1,11 @@
 # Libraries for the ingestion scripts (land_export.py, extract_orders.py, consume_clickstream.py)
-pandas
-pyarrow
-psycopg[binary]
-python-dotenv
-google-cloud-storage
-confluent-kafka
-jsonschema[format-nongpl]
+# Pinned to the versions the platform runs (Python 3.14), so every install matches the tested one.
+# To upgrade: change a version here, run the scripts once, then commit.
+pandas==3.0.6
+numpy==2.5.3
+pyarrow==25.0.1
+psycopg[binary]==3.3.8
+python-dotenv==1.2.4
+google-cloud-storage==3.17.1
+confluent-kafka==2.16.1
+jsonschema[format-nongpl]==4.26.0

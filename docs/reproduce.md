@@ -612,3 +612,25 @@ Deleted: sha256:243d0abd0a24c3bf9b87bf69cd8d511823fb67afbf0bec332756ceb8c1b5d4c3
                                                                                                      i Info →   U  In Use
 IMAGE   ID             DISK USAGE   CONTENT SIZE   EXTRA
 ```
+
+On Docker Hub, the tags of both repositories, listed through Docker Hub's
+public API on 2026-11-22. Each repository holds one tag, the one in use, with
+the digest its push printed, and `latest` exists in neither. Under ADR-0006
+nothing on Docker Hub is due for deletion yet: a tag goes once two newer tags
+of the same image have been pushed, unless this page cites it as evidence, and
+evidence tags go once the marks are published.
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> (Invoke-RestMethod "https://hub.docker.com/v2/namespaces/louisec13012/repositories/g05-dbt/tags").results | Select-Object name, digest, last_updated
+
+name    digest                                                                  last_updated
+----    ------                                                                  ------------
+a77856d sha256:e01c6a4e8802d5704af02bbd0b7d7e3c1236536c26ac9cf1542eb75392a4d828 2026-11-22T18:33:48.88559Z
+
+
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> (Invoke-RestMethod "https://hub.docker.com/v2/namespaces/louisec13012/repositories/g05-ingestion/tags").results | Select-Object name, digest, last_updated
+
+name    digest                                                                  last_updated
+----    ------                                                                  ------------
+3f5507b sha256:07923a3efa135fbc4cc4fef570a34d703bbd77aca6728b2f503aab3cd505169e 2026-11-22T19:39:39.416708Z
+```

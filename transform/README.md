@@ -50,7 +50,8 @@ bq query --use_legacy_sql=false < warehouse/00_bronze_airbyte_external.sql
 |---|---|---|
 | `models/sources.yml` | The bronze tables dbt reads, with their freshness thresholds and why | |
 | `models/staging/` | One view per bronze table: one row per key, typed, with the defect it fixes named in its header | `g05_silver` |
-| `models/intermediate/` | The two joins that could copy rows, made safe: one country per customer (from their default address), one rating per product (reviews aggregated first) | `g05_silver` |
+| `models/intermediate/` | The orders without their twins, and the two joins that could copy rows, made safe: one country per customer (from their default address), one rating per product (reviews aggregated first) | `g05_silver` |
+| `tests/` | Tests that need their own SQL: the twin orders removed | |
 | `models/marts/` | The star schema: `fct_order_items`, `fct_daily_demand`, `dim_product`, `dim_date` | `g05_gold` |
 
 The tests are in the `.yml` file next to each model. The acceptance criteria
@@ -75,4 +76,6 @@ staging model, or left alone with a reason.
 
 One defect is not in the data dictionary but in the dataset card of
 albert-marketplace: every order of the history appears twice, with a twin dated
-a few days later. No model handles it yet (`docs/acceptance-criteria.md`).
+a few days later under another `order_id`. It is removed in
+`int_orders_without_twins`, which needs the order lines as well as the orders,
+and checked by `tests/assert_history_orders_halved.sql`.

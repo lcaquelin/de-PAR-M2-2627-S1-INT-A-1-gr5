@@ -12,6 +12,14 @@ models:
         tests:
           - not_null
 
+  - name: int_orders_without_twins
+    description: "One row per order, the twins of the history removed. GRAIN: order_id."
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+
   - name: int_product_ratings
     description: "One row per reviewed product: its review count and average rating. GRAIN: product_id."
     columns:

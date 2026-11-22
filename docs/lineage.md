@@ -24,6 +24,7 @@ flowchart LR
     stg_sd[stg_shipping_details]
     stg_reviews[stg_reviews]
     stg_pr[stg_product_reviews]
+    int_twins[int_orders_without_twins]
     int_country[int_customer_country]
     int_ratings[int_product_ratings]
   end
@@ -44,8 +45,10 @@ flowchart LR
   src_pr --> stg_pr
   stg_cs --> int_country
   stg_sd --> int_country
+  stg_orders --> int_twins
+  stg_items --> int_twins
   stg_items --> fct_items
-  stg_orders --> fct_items
+  int_twins --> fct_items
   int_country --> fct_items
   fct_items --> fct_demand
   stg_reviews --> int_ratings

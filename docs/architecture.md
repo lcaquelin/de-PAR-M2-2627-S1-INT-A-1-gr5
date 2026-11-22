@@ -22,8 +22,8 @@ native BigQuery tables** (`g05_warehouse`), partitioned by day, with a
 materialised view for daily demand and a cap on every query
 ([warehouse-tuning.md](warehouse-tuning.md)). **Silver and gold are built by
 dbt** (`transform/`): views in `g05_silver`, one row per key with each defect
-fixed in one place, and a star schema of tables in `g05_gold`, checked by 48
-tests on every build ([acceptance-criteria.md](acceptance-criteria.md),
+fixed in one place (the twin orders of the history included), and a star
+schema of tables in `g05_gold`, checked by 51 tests on every build ([acceptance-criteria.md](acceptance-criteria.md),
 [lineage.md](lineage.md)). Every other box is planned and names the lesson that
 builds it. The L02 hand landing (`land_export.py`) was a
 one-off: its files stay in `bronze/<table>/`.
@@ -102,4 +102,4 @@ built.
 | L02 | Bronze built in the group bucket; external tables in `g05_bronze`; access and lifecycle noted |
 | L03 | Three roads into bronze replace the hand landing: the Airbyte connector, `extract_orders.py` and `consume_clickstream.py` with its schema and dead letter queue. Failure modes in [ingestion-failure-modes.md](ingestion-failure-modes.md) |
 | L04 | The working set (`orders`, `order_items`, `product`) loaded from the Airbyte road into native tables in `g05_warehouse`, partitioned by day; `mv_daily_demand`; a 50 MiB cap per query. Measured in [warehouse-tuning.md](warehouse-tuning.md), pricing in ADR-0004, runbook in [runbooks/slow-query.md](runbooks/slow-query.md) |
-| L05 | Silver and gold built by dbt in `transform/`, from the Airbyte road: staging views in `g05_silver`, star schema in `g05_gold`, a country per buyer from the default address, ratings aggregated per product. 48 tests, freshness thresholds, acceptance criteria in [acceptance-criteria.md](acceptance-criteria.md), lineage in [lineage.md](lineage.md), materialisations in ADR-0005 |
+| L05 | Silver and gold built by dbt in `transform/`, from the Airbyte road: staging views in `g05_silver`, star schema in `g05_gold`, the twin orders of the history removed, a country per buyer from the default address, ratings aggregated per product. 51 tests, freshness thresholds, acceptance criteria in [acceptance-criteria.md](acceptance-criteria.md), lineage in [lineage.md](lineage.md), materialisations in ADR-0005 |

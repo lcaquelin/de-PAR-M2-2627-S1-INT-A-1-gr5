@@ -8,6 +8,7 @@ in `transform/models/`.
 
 | Criterion | Test | Where |
 |---|---|---|
+| Revenue is not double-counted by the twin orders | `assert_history_orders_halved`: exactly half of the history orders remain once the twins are removed, since every one of them appears twice (111,322 pairs found in our data on 2026-11-22); `unique` on `order_id` | [`tests/assert_history_orders_halved.sql`](../transform/tests/assert_history_orders_halved.sql), [`int_orders_without_twins`](../transform/models/intermediate/int_models.yml) |
 | A join never counts an order line twice | `dbt_utils.unique_combination_of_columns` on `(order_id, product_id)` | [`fct_order_items`](../transform/models/marts/schema.yml) |
 | Daily demand has one row per product, country and day | `dbt_utils.unique_combination_of_columns` on `(product_id, country, order_date)` | [`fct_daily_demand`](../transform/models/marts/schema.yml) |
 | Every order line has a product | `relationships` from `product_id` to `dim_product` | [`fct_order_items`, `fct_daily_demand`](../transform/models/marts/schema.yml) |
@@ -26,7 +27,7 @@ in `transform/models/`.
 
 | Criterion | Why there is no test |
 |---|---|
-| **Revenue is not double-counted by the twin orders. Not met yet.** | Every order of the history appears twice: the twin is dated 0 to 4 days later, with the same buyer, payment and lines (albert-marketplace dataset card). The twins have their own `order_id`, so no uniqueness test can see them, and no model removes them yet: gold counts the units and revenue of the history twice. It needs a rule that recognises a twin, checked on the data first |
+| Each kept order of the history is the original, not its twin | In 3 groups of 4 identical orders, two were placed within 4 days of each other, so which one is the twin cannot be told. `int_orders_without_twins` still keeps 2 of the 4, so units and revenue are right, but a kept date may be off by a few days |
 | Passwords, card numbers and CVVs never reach the warehouse | Enforced before bronze: the connector never reads those columns (`ingestion/airbyte/`). A dbt test would only run after the data had arrived, and no model reads `customer` or `payment_details` |
 | Demand is counted in the country the order was shipped to | Orders do not record their shipping address. The country used is the one of the buyer's default address (`int_customer_country`) |
 | Freshness tells an outage from a quiet day | `dbt source freshness` only sees that the newest row is old. It cannot tell a stopped pipeline from a day with no orders without a heartbeat from the source |

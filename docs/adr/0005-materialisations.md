@@ -18,11 +18,12 @@ The facts that matter:
   411,455 order lines, 42,858 products and 200,001 addresses
   (`ingestion/airbyte/README.md`). `product` syncs as a full copy every day, so
   its files grow by about 42,858 rows a day.
-- **Build time.** `dbt build` takes 45 seconds for 13 models and 48 tests
-  (measured by Louise on 22 Nov; the first version, 8 models and 29 tests,
-  took about 15 seconds, measured by Dhia on 20 Nov). The marts it builds:
-  `fct_order_items`, 413,900 rows, reading 50.9 MiB; `fct_daily_demand`,
-  370,800 rows, reading 23.8 MiB; `dim_product`, 42,900 rows, reading 32.9 MiB.
+- **Build time.** `dbt build` takes 91 seconds for 14 models and 51 tests
+  (measured by Louise on 22 Nov, once the twin orders were removed; 45 seconds
+  before that, for 13 models and 48 tests; the first version, 8 models and 29
+  tests, took about 15 seconds, measured by Dhia on 20 Nov). The marts it
+  builds: `fct_order_items`, 209,600 rows, reading 98.5 MiB; `fct_daily_demand`,
+  208,700 rows, reading 12.0 MiB; `dim_product`, 42,900 rows, reading 32.9 MiB.
 - **Cost.** BigQuery is billed on demand, with a 50 MiB cap per query by
   default (ADR-0004). A view stores nothing but reads its sources again every
   time it is queried; a table is stored, and read cheaply.
@@ -48,7 +49,8 @@ The facts that matter:
   read once per build, so a view costs one scan per build and no storage.
 - **Storage.** Marts are small (one row per line, or per product, country and
   day); staging as tables would copy bronze into silver for no reader.
-- **Simplicity.** A full rebuild of 45 seconds needs no incremental logic.
+- **Simplicity.** A full rebuild of a minute and a half needs no incremental
+  logic.
 
 Views, then tables meets all four. Incremental marts would only win on
 rebuild cost, which is not a problem at this size.
@@ -66,16 +68,20 @@ Staging and intermediate models are views in `g05_silver`; marts are tables in
   it on a schedule yet (lesson 7). Every build reads all the bronze files again
   through the staging views, and the product files grow every day.
 - **To watch:** the time and the bytes billed of each build. `fct_order_items`
-  already reads 50.9 MiB, just above the 50 MiB cap that ADR-0004 sets per
-  query. dbt does not apply that cap today, since the profile sets no
-  `maximum_bytes_billed`. If we add it, this model is refused until the cap is
-  raised for dbt or the model reads less.
+  reads 98.5 MiB, about twice the 50 MiB cap that ADR-0004 sets per query:
+  removing the twins reads every order line a second time, through the view
+  `int_orders_without_twins`. dbt does not apply that cap today, since the
+  profile sets no `maximum_bytes_billed`. If we add it, this model is refused
+  until the cap is raised for dbt or the model reads less.
 - **What would change our mind:**
   - If the marts took an hour to rebuild, we would make `fct_order_items`
     incremental on `order_date`. It would cost us a definition of "new" and a
     look-back window for late lines and late addresses.
   - If the daily rescan of the product copies became the cost, we would make
     `stg_products` a table, paying its storage.
+  - If removing the twins became the cost, we would make
+    `int_orders_without_twins` a table: it would be computed once per build,
+    instead of once for the mart and once more for each of its three tests.
   - If a consumer needed minute-fresh data, a daily batch could not serve it at
     all: we would need views over a streamed table, and pay a full scan on
     every read.

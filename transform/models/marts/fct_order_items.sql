@@ -1,5 +1,9 @@
 -- Fact: one row per order line. GRAIN: (order_id, product_id).
 --
+-- Built on the orders without their twins (int_orders_without_twins): the lines
+-- of a twin order find no order here and are left out, so each line of the
+-- history is counted once.
+--
 -- Each line gets its order's date and its buyer's country. The country is the
 -- one of the buyer's default address (int_customer_country): orders do not
 -- record which address they were shipped to. The join to it cannot copy a
@@ -17,7 +21,7 @@ with order_items as (
 
 orders as (
 
-    select * from {{ ref('stg_orders') }}
+    select * from {{ ref('int_orders_without_twins') }}
 
 ),
 

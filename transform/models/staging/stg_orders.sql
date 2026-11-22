@@ -13,8 +13,8 @@
 --   - _csv_index does not exist on this road: it came only with the L02 CSV.
 --   - Every order appears twice in the history, with a twin dated a few days
 --     later (albert-marketplace dataset card). The twins have their own
---     order_id, so this model cannot see them. Not handled yet: see
---     docs/acceptance-criteria.md.
+--     order_id, so this model cannot see them: they are removed in
+--     int_orders_without_twins, which also needs the order lines.
 
 with source as (
 

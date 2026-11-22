@@ -2,9 +2,11 @@
 # land_export.py. Built from the repository root, so that .dockerignore applies:
 #     docker build -f ingestion/Dockerfile -t <name>:<tag> .
 
-# Base image pinned to an exact Python and Debian release, never python:3.12,
-# which changes every time a new Python patch comes out.
-FROM python:3.12.12-slim-bookworm
+# Base image pinned to an exact Python and Debian release, never python:3.14,
+# which changes every time a new Python patch comes out. Python 3.14, as on the
+# platform machine that runs the scheduled jobs (requirements.txt is pinned to
+# the library versions it runs).
+FROM python:3.14.6-slim-bookworm
 
 # No .pyc files written in the image, and logs printed at once, not buffered.
 ENV PYTHONDONTWRITEBYTECODE=1 \

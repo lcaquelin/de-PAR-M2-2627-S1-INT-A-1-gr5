@@ -503,6 +503,96 @@ Every pushed image, with the digest to roll back to (ADR-0006).
 | Image | Tag (commit) | Pushed | Digest |
 |---|---|---|---|
 | `louisec13012/g05-dbt` | `a77856d` | 2026-11-22 | `sha256:e01c6a4e8802d5704af02bbd0b7d7e3c1236536c26ac9cf1542eb75392a4d828` |
+| `louisec13012/g05-ingestion` | `3f5507b` | 2026-11-22 | `sha256:07923a3efa135fbc4cc4fef570a34d703bbd77aca6728b2f503aab3cd505169e` |
+
+## The ingestion image: build, checks and push
+
+`louisec13012/g05-ingestion:3f5507b`, built from `ingestion/Dockerfile` at
+commit `3f5507b`: Python 3.14 and the library versions of the platform machine
+(`ingestion/requirements.txt`). The checks show, in order: the Python version,
+the user the jobs run as (not root), the library versions, and everything the
+image holds in `/app` (no `.env`, no key). The push digest is the one the build
+printed (`exporting manifest list`).
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> git status
+>> git log --oneline -1
+On branch l06/images-that-reproduce
+Your branch is up to date with 'origin/l06/images-that-reproduce'.
+
+nothing to commit, working tree clean
+3f5507b (HEAD -> l06/images-that-reproduce, origin/l06/images-that-reproduce) l06: ingestion image on Python 3.14, as on the platform machine
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker build -f ingestion/Dockerfile -t louisec13012/g05-ingestion:3f5507b .
+[+] Building 39.8s (12/12) FINISHED                                                                 docker:desktop-linux
+ => [internal] load build definition from Dockerfile                                                                0.0s
+ => => transferring dockerfile: 1.65kB                                                                              0.0s
+ => [internal] load metadata for docker.io/library/python:3.14.6-slim-bookworm                                      2.2s
+ => [auth] library/python:pull token for registry-1.docker.io                                                       0.0s
+ => [internal] load .dockerignore                                                                                   0.0s
+ => => transferring context: 1.37kB                                                                                 0.0s
+ => [1/6] FROM docker.io/library/python:3.14.6-slim-bookworm@sha256:4c92ffcde4dd6f1ff72a24518f49fd4990b27134987dfa  4.9s
+ => => resolve docker.io/library/python:3.14.6-slim-bookworm@sha256:4c92ffcde4dd6f1ff72a24518f49fd4990b27134987dfa  0.0s
+ => => sha256:8603c0a5e324581b88410063cf0e3e994a8a7d735ced38d163085946abff1009 249B / 249B                          0.1s
+ => => sha256:29699cdf379493bd68b047103bd598c0a2ad841bc5e655437439cde26b7cf03e 13.01MB / 13.01MB                    2.4s
+ => => sha256:77bb653eeeca15452da33002ff5b45b4e8951f58f5a5b9bcb14da92bfe4e7cd4 3.52MB / 3.52MB                      0.5s
+ => => sha256:039e6f9f9752f74a3ff4a6a224f64c7c864da16ed98f882107704328f41b9c42 28.23MB / 28.23MB                    3.9s
+ => => extracting sha256:039e6f9f9752f74a3ff4a6a224f64c7c864da16ed98f882107704328f41b9c42                           0.5s
+ => => extracting sha256:77bb653eeeca15452da33002ff5b45b4e8951f58f5a5b9bcb14da92bfe4e7cd4                           0.1s
+ => => extracting sha256:29699cdf379493bd68b047103bd598c0a2ad841bc5e655437439cde26b7cf03e                           0.3s
+ => => extracting sha256:8603c0a5e324581b88410063cf0e3e994a8a7d735ced38d163085946abff1009                           0.0s
+ => [internal] load build context                                                                                   0.1s
+ => => transferring context: 23.63kB                                                                                0.1s
+ => [2/6] WORKDIR /app                                                                                              0.1s
+ => [3/6] COPY ingestion/requirements.txt .                                                                         0.0s
+ => [4/6] RUN pip install --no-cache-dir -r requirements.txt                                                       19.5s
+ => [5/6] COPY ingestion/*.py ingestion/clickstream.schema.json ./                                                  0.1s
+ => [6/6] RUN useradd --create-home --uid 10001 app                                                                 0.2s
+ => exporting to image                                                                                             12.7s
+ => => exporting layers                                                                                             9.4s
+ => => exporting manifest sha256:5fb1b0419bc7b7d5cb44ed93229419b0fc9522ddb108aefa1e07f36af1cf0de8                   0.0s
+ => => exporting config sha256:a4462f35f3fe49a5725a48d6f4e46c141e318eece5290d85d2c6e5fc4027cfb0                     0.0s
+ => => exporting attestation manifest sha256:86b971c995aaf13223ff6b0e85effadc19be7c2fa14d1546ce19057c9fcd6cb5       0.0s
+ => => exporting manifest list sha256:07923a3efa135fbc4cc4fef570a34d703bbd77aca6728b2f503aab3cd505169e              0.0s
+ => => naming to docker.io/louisec13012/g05-ingestion:3f5507b                                                       0.0s
+ => => unpacking to docker.io/louisec13012/g05-ingestion:3f5507b                                                    3.3s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/zfbpset230dkg432ugfzzq04k
+```
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker run --rm louisec13012/g05-ingestion:3f5507b
+Python 3.14.6
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker run --rm --entrypoint whoami louisec13012/g05-ingestion:3f5507b
+app
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker run --rm louisec13012/g05-ingestion:3f5507b -c "import pandas, numpy, pyarrow, psycopg, confluent_kafka, jsonschema; print(pandas.__version__, numpy.__version__, pyarrow.__version__, psycopg.__version__, confluent_kafka.__version__)"
+3.0.6 2.5.3 25.0.1 3.3.8 2.16.1
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker run --rm --entrypoint ls louisec13012/g05-ingestion:3f5507b -la /app
+total 40
+drwxr-xr-x 1 root root  4096 Nov 22 19:34 .
+drwxr-xr-x 1 root root  4096 Nov 22 19:37 ..
+-rwxr-xr-x 1 root root  3559 Nov 22 17:32 clickstream.schema.json
+-rwxr-xr-x 1 root root 10910 Nov 22 17:32 consume_clickstream.py
+-rwxr-xr-x 1 root root  5137 Nov 22 17:32 extract_orders.py
+-rwxr-xr-x 1 root root  3255 Nov  7 19:19 land_export.py
+-rwxr-xr-x 1 root root   443 Nov 22 19:20 requirements.txt
+```
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker push louisec13012/g05-ingestion:3f5507b
+The push refers to repository [docker.io/louisec13012/g05-ingestion]
+44136fa355b3: Mounted from louisec13012/g05-dbt
+77bb653eeeca: Pushed
+4b00c51e0d53: Pushed
+039e6f9f9752: Pushed
+29699cdf3794: Pushed
+8603c0a5e324: Pushed
+99462e3e4b3f: Pushed
+9295633447b3: Pushed
+9872ff8137b1: Pushed
+2d2c57b030dd: Pushed
+686095e07096: Pushed
+3f5507b: digest: sha256:07923a3efa135fbc4cc4fef570a34d703bbd77aca6728b2f503aab3cd505169e size: 856
+```
 
 ## Retention: the deletion run
 

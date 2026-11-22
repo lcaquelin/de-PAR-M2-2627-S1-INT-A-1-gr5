@@ -140,6 +140,13 @@ in `transform/profiles.yml`.
   passwords and card numbers (ADR-0001), so it stays on the platform machine
   too.
 
+**Tested** on 2026-11-22. Steps 1 and 2 by Carla Chaume, outside group 5, on
+a Mac with Apple Silicon, from these instructions alone. Her first attempt
+stopped at step 1: the images were then built for Intel and AMD processors
+only. After the rebuild for both processors, every command worked as written
+(transcripts in `docs/reproduce.md`, "Tested on another machine"). Steps 2
+and 3, and the pull of the dbt image, by Louise Caquelin on Windows.
+
 ### 5. Build and push a new version (maintainers)
 
 From the repository root, on a clean working tree, so that the image matches a

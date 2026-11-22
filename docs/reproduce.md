@@ -860,6 +860,195 @@ Manifests:
     vnd.docker.reference.type:   attestation-manifest
 ```
 
+## Tested on another machine
+
+Carla Chaume, outside group 5, followed steps 1 and 2 of the README section on
+her own Mac (Apple Silicon, `arm64`) on 2026-11-22, from a message holding only
+those instructions. Her prompt is shortened to `%`.
+
+**First attempt, images `a77856d` and `3f5507b`.** She stopped at the first
+command: no version of the images for her processor. To go on, she added
+`--platform linux/amd64`, which makes her Mac emulate an Intel processor; every
+check then gave the expected output, and both digests she pulled are the ones
+pushed from Louise's PC (`07923a3e...`, `e01c6a4e...`). This attempt is what
+led to the rebuild for both processors (section above).
+
+```text
+% docker pull louisec13012/g05-ingestion:3f5507b
+Error response from daemon: no matching manifest for linux/arm64/v8 in the manifest list entries: no match for platform in manifest: not found
+% docker pull louisec13012/g05-dbt:a77856d
+Error response from daemon: no matching manifest for linux/arm64/v8 in the manifest list entries: no match for platform in manifest: not found
+% docker run --rm louisec13012/g05-ingestion:3f5507b
+Unable to find image 'louisec13012/g05-ingestion:3f5507b' locally
+docker: Error response from daemon: no matching manifest for linux/arm64/v8 in the manifest list entries: no match for platform in manifest: not found
+
+Run 'docker run --help' for more information
+
+What's next:
+  Debug this container error with Gordon → docker ai "help me fix this container error"
+% docker run --rm louisec13012/g05-ingestion:3f5507b land_export.py --help
+Unable to find image 'louisec13012/g05-ingestion:3f5507b' locally
+docker: Error response from daemon: no matching manifest for linux/arm64/v8 in the manifest list entries: no match for platform in manifest: not found
+
+Run 'docker run --help' for more information
+
+What's next:
+  Debug this container error with Gordon → docker ai "help me fix this container error"
+% docker pull --platform linux/amd64 louisec13012/g05-ingestion:3f5507b
+3f5507b: Pulling from louisec13012/g05-ingestion
+039e6f9f9752: Pull complete
+2d2c57b030dd: Pull complete
+77bb653eeeca: Pull complete
+29699cdf3794: Pull complete
+8603c0a5e324: Pull complete
+9872ff8137b1: Pull complete
+686095e07096: Pull complete
+99462e3e4b3f: Pull complete
+9295633447b3: Pull complete
+44136fa355b3: Already exists
+4b00c51e0d53: Download complete
+Digest: sha256:07923a3efa135fbc4cc4fef570a34d703bbd77aca6728b2f503aab3cd505169e
+Status: Downloaded newer image for louisec13012/g05-ingestion:3f5507b
+docker.io/louisec13012/g05-ingestion:3f5507b
+% docker pull --platform linux/amd64 louisec13012/g05-dbt:a77856d
+a77856d: Pulling from louisec13012/g05-dbt
+8da4eb8ecb31: Pull complete
+a46d93cc7879: Pull complete
+53c31e8b9c29: Pull complete
+7dd8fbd236ad: Pull complete
+9f26d91311bc: Pull complete
+2ad90ee71b19: Pull complete
+4f4fb700ef54: Pull complete
+44136fa355b3: Already exists
+287ea349504e: Download complete
+Digest: sha256:e01c6a4e8802d5704af02bbd0b7d7e3c1236536c26ac9cf1542eb75392a4d828
+Status: Downloaded newer image for louisec13012/g05-dbt:a77856d
+docker.io/louisec13012/g05-dbt:a77856d
+% docker run --rm --platform linux/amd64 louisec13012/g05-ingestion:3f5507b
+Python 3.14.6
+% docker run --rm --platform linux/amd64 louisec13012/g05-ingestion:3f5507b land_export.py --help
+usage: land_export.py [-h] src out
+
+positional arguments:
+ src      folder with the legacy CSV files
+ out      local output folder
+
+options:
+ -h, --help show this help message and exit
+% docker run --rm --platform linux/amd64 louisec13012/g05-dbt:a77856d
+Core:
+ - installed: 1.12.7
+ - latest: 1.12.7 - Up to date!
+
+Plugins:
+ - bigquery: 1.12.4 - Up to date!
+
+
+
+20:26:53 dbt v2 is available, and is the default for new installations. This is dbt Core v1.
+      New project - install v2: https://docs.getdbt.com/docs/local/install-dbt?utm_source=dbt-cli
+      Existing v1 project - upgrade guide: https://docs.getdbt.com/docs/dbt-versions/dbt-upgrade/upgrading-to-v2?utm_source=dbt-cli
+% docker run --rm --platform linux/amd64 louisec13012/g05-dbt:a77856d ls --resource-type model
+20:27:09 Running with dbt=1.12.7
+20:27:12 Registered adapter: bigquery=1.12.4
+20:27:13 Unable to do partial parsing because saved manifest not found. Starting full parse.
+20:27:22 Found 14 models, 1 analysis, 51 data tests, 7 sources, 679 macros
+marketplace.marts.dim_date
+marketplace.marts.dim_product
+marketplace.marts.fct_daily_demand
+marketplace.marts.fct_order_items
+marketplace.intermediate.int_customer_country
+marketplace.intermediate.int_orders_without_twins
+marketplace.intermediate.int_product_ratings
+marketplace.staging.stg_customer_shipping
+marketplace.staging.stg_order_items
+marketplace.staging.stg_orders
+marketplace.staging.stg_product_reviews
+marketplace.staging.stg_products
+marketplace.staging.stg_reviews
+marketplace.staging.stg_shipping_details
+```
+
+**Second attempt, images `34c1620`, commands exactly as written.** Every
+command worked at the first try, on her processor, with no emulation; both
+digests are the ones pushed (`349e3432...`, `d9d663b7...`).
+
+```text
+% docker pull louisec13012/g05-ingestion:34c1620
+34c1620: Pulling from louisec13012/g05-ingestion
+0f5d7465a5bb: Pull complete
+f1e1847f3fc4: Pull complete
+6db185932897: Pull complete
+705cda3d1a9b: Pull complete
+433e35e8f307: Pull complete
+f9d6af2ebb53: Pull complete
+39e82201e651: Pull complete
+8b13b753f86b: Pull complete
+0903227fda28: Pull complete
+44136fa355b3: Already exists
+ee98d210e297: Download complete
+Digest: sha256:349e3432a7376d55cf347f7abcd3bcec43f9b5115cb5531dbd3f281c7746fef6
+Status: Downloaded newer image for louisec13012/g05-ingestion:34c1620
+docker.io/louisec13012/g05-ingestion:34c1620
+% docker pull louisec13012/g05-dbt:34c1620
+34c1620: Pulling from louisec13012/g05-dbt
+44136fa355b3: Already exists
+036081a6f416: Pull complete
+
+38add8a81cfc: Pull complete
+4ba097f158be: Pull complete
+b2a1c641164a: Pull complete
+d1c4df98f46a: Pull complete
+06b271dd399a: Pull complete
+4f4fb700ef54: Pull complete
+f481edcdf4cd: Download complete
+Digest: sha256:d9d663b7a6e7b77ebe09354a0fb7ff06d971db177017adec3cffc714170cf90c
+Status: Downloaded newer image for louisec13012/g05-dbt:34c1620
+docker.io/louisec13012/g05-dbt:34c1620
+% docker run --rm louisec13012/g05-ingestion:34c1620
+Python 3.14.6
+% docker run --rm louisec13012/g05-ingestion:34c1620 land_export.py --help
+usage: land_export.py [-h] src out
+
+positional arguments:
+ src      folder with the legacy CSV files
+ out      local output folder
+
+options:
+ -h, --help show this help message and exit
+% docker run --rm louisec13012/g05-dbt:34c1620
+Core:
+ - installed: 1.12.7
+ - latest: 1.12.7 - Up to date!
+
+Plugins:
+ - bigquery: 1.12.4 - Up to date!
+
+
+20:50:31 dbt v2 is available, and is the default for new installations. This is dbt Core v1.
+      New project - install v2: https://docs.getdbt.com/docs/local/install-dbt?utm_source=dbt-cli
+      Existing v1 project - upgrade guide: https://docs.getdbt.com/docs/dbt-versions/dbt-upgrade/upgrading-to-v2?utm_source=dbt-cli
+% docker run --rm louisec13012/g05-dbt:34c1620 ls --resource-type model
+20:50:41 Running with dbt=1.12.7
+20:50:43 Registered adapter: bigquery=1.12.4
+20:50:43 Unable to do partial parsing because saved manifest not found. Starting full parse.
+20:50:46 Found 14 models, 1 analysis, 51 data tests, 7 sources, 679 macros
+marketplace.marts.dim_date
+marketplace.marts.dim_product
+marketplace.marts.fct_daily_demand
+marketplace.marts.fct_order_items
+marketplace.intermediate.int_customer_country
+marketplace.intermediate.int_orders_without_twins
+marketplace.intermediate.int_product_ratings
+marketplace.staging.stg_customer_shipping
+marketplace.staging.stg_order_items
+marketplace.staging.stg_orders
+marketplace.staging.stg_product_reviews
+marketplace.staging.stg_products
+marketplace.staging.stg_reviews
+marketplace.staging.stg_shipping_details
+```
+
 ## Retention: the deletion run
 
 ADR-0006: a test build gets a local tag, is never pushed, and is removed once
@@ -901,4 +1090,29 @@ PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> (Invoke-RestMethod "https://hub.docker.
 name    digest                                                                  last_updated
 ----    ------                                                                  ------------
 3f5507b sha256:07923a3efa135fbc4cc4fef570a34d703bbd77aca6728b2f503aab3cd505169e 2026-11-22T19:39:39.416708Z
+```
+
+On Louise's PC, after the rebuild, the same rule for local copies ("only the
+images in use are kept"): the earlier tags removed with `docker rmi`, which
+removes the local copy only; Docker Hub keeps them. Her prompt is shortened to
+`PS C:\...>`.
+
+```text
+PS C:\...> docker images --filter "reference=louisec13012/*"
+                                                                                                    i Info →   U  In Use
+IMAGE                                ID             DISK USAGE   CONTENT SIZE   EXTRA
+louisec13012/g05-dbt:34c1620         d9d663b7a6e7        2.7GB          570MB
+louisec13012/g05-dbt:a77856d         e01c6a4e8802       1.37GB          290MB
+louisec13012/g05-ingestion:34c1620   349e3432a737       1.43GB          322MB
+louisec13012/g05-ingestion:3f5507b   07923a3efa13        705MB          162MB
+PS C:\...> docker rmi louisec13012/g05-dbt:a77856d louisec13012/g05-ingestion:3f5507b
+Untagged: louisec13012/g05-dbt:a77856d
+Deleted: sha256:e01c6a4e8802d5704af02bbd0b7d7e3c1236536c26ac9cf1542eb75392a4d828
+Untagged: louisec13012/g05-ingestion:3f5507b
+Deleted: sha256:07923a3efa135fbc4cc4fef570a34d703bbd77aca6728b2f503aab3cd505169e
+PS C:\...> docker images --filter "reference=louisec13012/*"
+                                                                                                    i Info →   U  In Use
+IMAGE                                ID             DISK USAGE   CONTENT SIZE   EXTRA
+louisec13012/g05-dbt:34c1620         d9d663b7a6e7        2.7GB          570MB
+louisec13012/g05-ingestion:34c1620   349e3432a737       1.43GB          322MB
 ```

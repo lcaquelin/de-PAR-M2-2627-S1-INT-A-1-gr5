@@ -1,0 +1,40 @@
+# What Docker may copy into an image, and nothing else.
+#
+# Both images are built from the repository root, each with its own Dockerfile:
+#     docker build -f ingestion/Dockerfile .
+#     docker build -f transform/Dockerfile .
+# so this one file protects every build of the project, including a careless
+# one written in a hurry.
+#
+# It works as an allowlist: everything is excluded first, then only what the
+# two images need is let back in. A file nobody listed here, such as a secret
+# dropped in the repository by mistake, never reaches an image.
+
+# 1. Exclude everything.
+*
+
+# 2. Let back in what the ingestion image needs: the scripts, the schema the
+#    consumer checks events against, and the pinned dependencies.
+!ingestion/*.py
+!ingestion/clickstream.schema.json
+!ingestion/requirements.txt
+
+# 3. Let back in the dbt project, for the dbt runner image.
+!transform/
+
+# 4. Inside what was let back in, exclude again what must never be in an image:
+#    secrets, virtual environments, and what Python and dbt build locally.
+#    These lines come last, so they win over the exceptions above.
+**/.env
+**/.env.*
+**/*-key.json
+**/*credentials*.json
+**/service-account*.json
+**/.venv
+**/venv
+**/__pycache__
+**/*.pyc
+transform/target
+transform/dbt_packages
+transform/logs
+transform/.user.yml

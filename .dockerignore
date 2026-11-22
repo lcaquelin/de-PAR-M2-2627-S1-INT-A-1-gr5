@@ -14,10 +14,12 @@
 *
 
 # 2. Let back in what the ingestion image needs: the scripts, the schema the
-#    consumer checks events against, and the pinned dependencies.
+#    consumer checks events against, and the pinned dependencies (the libraries
+#    the scripts need, and the exact version of every library in the image).
 !ingestion/*.py
 !ingestion/clickstream.schema.json
 !ingestion/requirements.txt
+!ingestion/constraints.txt
 
 # 3. Let back in the dbt project, for the dbt runner image.
 !transform/

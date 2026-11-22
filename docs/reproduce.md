@@ -11,7 +11,9 @@ runs the same job to the same result.
   2026-11-22. dbt prints its times in UTC; Paris is UTC+1.
 - **Prompt:** the long folder path of the prompt is shortened to
   `PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5>`. Nothing else is changed in the
-  transcripts.
+  transcripts, except one check of the ingestion image, typed with a mistake
+  and run again at once, which is left out (section "The ingestion image"),
+  and two long listings cut after their first lines, marked `[...]`.
 
 ## The input, pinned
 
@@ -516,8 +518,11 @@ rollback and as evidence (ADR-0006).
 commit `3f5507b`: Python 3.14 and the library versions of the platform machine
 (`ingestion/requirements.txt`). The checks show, in order: the Python version,
 the user the jobs run as (not root), the library versions, and everything the
-image holds in `/app` (no `.env`, no key). The push digest is the one the build
-printed (`exporting manifest list`).
+image holds in `/app` (no `.env`, no key). The library check was first typed
+with a mistake, `confluent_kafka.version()[0]`, which printed only the first
+character of its version; it was run again at once, corrected, and only that
+run is shown. The push digest is the one the build printed (`exporting
+manifest list`).
 
 ```text
 PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> git status
@@ -1052,6 +1057,266 @@ marketplace.staging.stg_product_reviews
 marketplace.staging.stg_products
 marketplace.staging.stg_reviews
 marketplace.staging.stg_shipping_details
+```
+
+## After the review: base images and libraries pinned in the Dockerfiles
+
+The review of this branch asked for two more pins. The base images were named
+by tag only, and Docker republishes official images under the same tag when
+Debian gets fixes: the Dockerfiles now name them by digest as well. And only
+the libraries the jobs ask for were pinned, not the libraries those depend on:
+`ingestion/constraints.txt` and `transform/constraints.txt` now fix the version
+of every library in each image, and the Dockerfiles install within them.
+
+Both pins come from the images in use, which therefore did not need a rebuild.
+The digests are the ones the builds of `34c1620` resolved (`593bd06e...` for
+dbt, `4c92ffcd...` for ingestion, in the build transcripts above), and the
+constraints files are the `pip freeze` of those two images, the same on `amd64`
+and on `arm64`. A test build from the corrected Dockerfiles, never pushed and
+deleted afterwards, installed exactly the same libraries: its `pip freeze`
+below matches the constraints files line for line.
+
+The digest of each base image, first lines of the listing:
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker buildx imagetools inspect python:3.12.12-slim-bookworm
+Name:      docker.io/library/python:3.12.12-slim-bookworm
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd40d8dd8dbcade98e669c
+[...]
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker buildx imagetools inspect python:3.14.6-slim-bookworm
+Name:      docker.io/library/python:3.14.6-slim-bookworm
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:4c92ffcde4dd6f1ff72a24518f49fd4990b27134987dfa31a733badde66df9f8
+[...]
+```
+
+The test builds, from the corrected Dockerfiles:
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker build -f ingestion/Dockerfile -t g05-ingestion:test .
+[+] Building 34.8s (12/12) FINISHED                                                                 docker:desktop-linux
+ => [internal] load build definition from Dockerfile                                                                0.0s
+ => => transferring dockerfile: 2.05kB                                                                              0.0s
+ => [internal] load metadata for docker.io/library/python:3.14.6-slim-bookworm@sha256:4c92ffcde4dd6f1ff72a24518f49  1.2s
+ => [auth] library/python:pull token for registry-1.docker.io                                                       0.0s
+ => [internal] load .dockerignore                                                                                   0.0s
+ => => transferring context: 1.45kB                                                                                 0.0s
+ => [1/6] FROM docker.io/library/python:3.14.6-slim-bookworm@sha256:4c92ffcde4dd6f1ff72a24518f49fd4990b27134987dfa  0.0s
+ => => resolve docker.io/library/python:3.14.6-slim-bookworm@sha256:4c92ffcde4dd6f1ff72a24518f49fd4990b27134987dfa  0.0s
+ => [internal] load build context                                                                                   0.1s
+ => => transferring context: 1.75kB                                                                                 0.1s
+ => CACHED [2/6] WORKDIR /app                                                                                       0.0s
+ => [3/6] COPY ingestion/requirements.txt ingestion/constraints.txt ./                                              0.0s
+ => [4/6] RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt                                    19.4s
+ => [5/6] COPY ingestion/*.py ingestion/clickstream.schema.json ./                                                  0.1s
+ => [6/6] RUN useradd --create-home --uid 10001 app                                                                 0.2s
+ => exporting to image                                                                                             13.6s
+ => => exporting layers                                                                                            11.4s
+ => => exporting manifest sha256:941d4ccc3de330b3d61da93f2ce4d2668870c92b80d417616bf4fd1c195e6622                   0.0s
+ => => exporting config sha256:9e208db575ee454b546bfaf5a3a3330bd98c8f9188bdd9bdc840ef4dbfdc9133                     0.0s
+ => => exporting attestation manifest sha256:ed86f2b59c4b1cf3e8443ba227cbd9c923d606090ba4c3ad2dc944c9fc509aa1       0.0s
+ => => exporting manifest list sha256:a46a63b013fdd65a9ad34661bd1dba508d9776fab939cb22cb55d5b01b02748b              0.0s
+ => => naming to docker.io/library/g05-ingestion:test                                                               0.0s
+ => => unpacking to docker.io/library/g05-ingestion:test                                                            2.2s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/4pu45qt8j3mdj9hrchboai1b4
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker build -f transform/Dockerfile -t g05-dbt:test .
+[+] Building 75.2s (13/13) FINISHED                                                                 docker:desktop-linux
+ => [internal] load build definition from Dockerfile                                                                0.0s
+ => => transferring dockerfile: 2.28kB                                                                              0.0s
+ => [internal] load metadata for docker.io/library/python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948  0.0s
+ => [internal] load .dockerignore                                                                                   0.0s
+ => => transferring context: 1.45kB                                                                                 0.0s
+ => [1/8] FROM docker.io/library/python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd4  0.0s
+ => => resolve docker.io/library/python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd4  0.0s
+ => [internal] load build context                                                                                   0.0s
+ => => transferring context: 45.64kB                                                                                0.0s
+ => CACHED [2/8] RUN useradd --create-home --uid 10001 app                                                          0.0s
+ => CACHED [3/8] WORKDIR /app                                                                                       0.0s
+ => [4/8] COPY transform/requirements.txt transform/constraints.txt ./                                              0.0s
+ => [5/8] RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt                                    43.7s
+ => [6/8] COPY --chown=app:app transform/ transform/                                                                0.1s
+ => [7/8] WORKDIR /app/transform                                                                                    0.0s
+ => [8/8] RUN dbt deps                                                                                              3.1s
+ => exporting to image                                                                                             28.0s
+ => => exporting layers                                                                                            22.2s
+ => => exporting manifest sha256:43b6ad4d6a18009fb626bb6772dc26547f4ddab53437ff1f38c716e834633847                   0.0s
+ => => exporting config sha256:da889aea231faeb7e75221702a281cfc3714cd2ca78d212f2a5a45d6f623ae51                     0.0s
+ => => exporting attestation manifest sha256:ef0810f6a49e19cc97b9940650321083de37ba77da3527f2358431a530ed64d5       0.0s
+ => => exporting manifest list sha256:6d5562f5567820fa5524c69d311bcfbccbb4204da7dd354b26317552f1288513              0.0s
+ => => naming to docker.io/library/g05-dbt:test                                                                     0.0s
+ => => unpacking to docker.io/library/g05-dbt:test                                                                  5.7s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/u3an5tat9t7didd9ur7fuhag0
+```
+
+The libraries in each test image:
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker run --rm --entrypoint pip g05-ingestion:test freeze
+arrow==1.4.0
+attrs==26.1.0
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.2
+confluent-kafka==2.16.1
+cryptography==50.0.2
+fqdn==1.6.0
+google-api-core==2.44.0
+google-auth==2.63.1
+google-cloud-core==2.8.0
+google-cloud-storage==3.17.1
+google-crc32c==1.9.0
+google-resumable-media==2.11.0
+googleapis-common-protos==1.76.0
+idna==3.20
+isoduration==20.11.0
+jsonpointer==3.12
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+lark==1.3.1
+numpy==2.5.3
+opentelemetry-api==1.45.2
+pandas==3.0.6
+proto-plus==1.29.0
+protobuf==7.36.2
+psycopg==3.3.8
+psycopg-binary==3.3.8
+pyarrow==25.0.1
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+pycparser==3.12
+python-dateutil==4.0.0
+python-dotenv==1.2.4
+referencing==0.37.0
+requests==2.34.2
+rfc3339-validator==0.1.4
+rfc3986-validator==0.1.1
+rfc3987-syntax==1.1.0
+rpds-py==2026.9.1
+six==1.17.0
+typing_extensions==4.16.0
+tzdata==2026.6
+uri-template==1.3.0
+urllib3==2.8.0
+webcolors==25.10.0
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker run --rm --entrypoint pip g05-dbt:test freeze
+agate==1.9.1
+annotated-types==0.8.0
+anyio==4.16.0
+attrs==26.1.0
+babel==2.18.0
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.2
+click==8.5.1
+colorama==0.4.6
+cryptography==50.0.2
+daff==1.4.2
+db-dtypes==1.9.0
+dbt-adapters==1.24.6
+dbt-bigquery==1.12.4
+dbt-common==1.39.0
+dbt-core==1.12.7
+dbt-core-experimental-parser==2.0.11
+dbt-extractor==0.6.0
+dbt-protos==1.0.615
+deepdiff==8.6.2
+distro==1.9.0
+docstring_parser==0.18.0
+fastjsonschema==2.22.3
+google-api-core==2.44.0
+google-auth==2.63.1
+google-auth-oauthlib==1.5.0
+google-cloud-aiplatform==2.10.0
+google-cloud-bigquery==3.47.0
+google-cloud-core==2.8.0
+google-cloud-dataproc==5.32.0
+google-cloud-resource-manager==1.19.0
+google-cloud-storage==3.17.1
+google-crc32c==1.9.0
+google-genai==2.34.0
+google-resumable-media==2.11.0
+googleapis-common-protos==1.76.0
+grpc-google-iam-v1==0.14.6
+grpcio==1.85.3
+grpcio-status==1.85.3
+h11==0.16.0
+httpcore==1.0.9
+httpx==0.28.1
+idna==3.20
+importlib_metadata==10.2.0
+isodate==0.7.2
+Jinja2==3.1.6
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+jupyter_core==5.9.1
+lazy-importer==0.1.0
+leather==0.4.1
+MarkupSafe==3.0.4
+mashumaro==3.17
+metricflow==0.214.0
+more-itertools==10.8.0
+msgpack==1.2.4
+nbformat==5.11.1
+networkx==3.7
+numpy==2.5.5
+oauthlib==4.0.1
+opentelemetry-api==1.45.2
+orderly-set==5.5.0
+packaging==26.3
+pandas==3.1.1
+pandas-gbq==0.35.4
+parsedatetime==2.6
+pathspec==1.0.4
+platformdirs==4.14.8
+proto-plus==1.29.0
+protobuf==6.33.6
+psutil==7.2.2
+pyarrow==26.0.1
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+pycparser==3.12
+pydantic==2.14.4
+pydantic_core==2.50.5
+pydata-google-auth==1.9.1
+python-dateutil==2.9.0.post0
+python-dotenv==1.2.4
+python-slugify==9.2.0
+pytimeparse==1.1.10
+pytz==2026.6
+PyYAML==6.0.4
+RapidFuzz==3.14.6
+referencing==0.37.0
+requests==2.34.2
+requests-oauthlib==2.0.0
+rpds-py==2026.9.1
+setuptools==84.2.1
+six==1.17.0
+sniffio==1.3.1
+snowplow-tracker==1.1.0
+sqlglot==30.33.0
+sqlparse==0.6.1
+tabulate==0.10.0
+tenacity==9.1.4
+text-unidecode==1.3
+traitlets==5.16.1
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+urllib3==2.8.0
+websockets==17.4
+zipp==4.1.2
+```
+
+The test images deleted, as ADR-0006 requires of test builds:
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker rmi g05-ingestion:test g05-dbt:test
+Untagged: g05-ingestion:test
+Deleted: sha256:a46a63b013fdd65a9ad34661bd1dba508d9776fab939cb22cb55d5b01b02748b
+Untagged: g05-dbt:test
+Deleted: sha256:6d5562f5567820fa5524c69d311bcfbccbb4204da7dd354b26317552f1288513
 ```
 
 ## Retention: the deletion run

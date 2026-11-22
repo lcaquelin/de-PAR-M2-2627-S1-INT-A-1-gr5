@@ -36,6 +36,10 @@ gets. The facts that matter:
   repository.
 - **First image pushed:** `louisec13012/g05-dbt:a77856d`, on 22 Nov, digest
   `sha256:e01c6a4e8802d5704af02bbd0b7d7e3c1236536c26ac9cf1542eb75392a4d828`.
+- **Two kinds of processors.** The group works on Windows PCs (Intel or AMD,
+  `amd64`) and on Macs. An Apple Silicon Mac (`arm64`) could not pull the first
+  images, built on a PC for `amd64` only (`docs/reproduce.md`, "Tested on
+  another machine").
 
 ## Options considered
 
@@ -78,6 +82,8 @@ Both images are stored on Docker Hub, in **public** repositories under the
 account `louisec13012`. Each image is tagged with the **short SHA of the commit
 it was built from**, built from a clean working tree (`git status` shows
 nothing to commit). `latest` is never used, and a tag is never pushed twice.
+Each image is built for both processors at once (`linux/amd64` and
+`linux/arm64`), so that one tag serves every machine.
 
 ## Consequences
 
@@ -110,6 +116,11 @@ docker pull louisec13012/g05-dbt@sha256:e01c6a4e8802d5704af02bbd0b7d7e3c1236536c
 # 2. Run it in place of the current one: same command as usual, older image.
 docker run --rm -v "$env:APPDATA\gcloud\application_default_credentials.json:/secrets/adc.json:ro" -e GOOGLE_APPLICATION_CREDENTIALS=/secrets/adc.json louisec13012/g05-dbt@sha256:e01c6a4e8802d5704af02bbd0b7d7e3c1236536c26ac9cf1542eb75392a4d828 build
 ```
+
+`a77856d` and `3f5507b` were built for `amd64` only: on an Apple Silicon Mac,
+add `--platform linux/amd64` to both commands, and Docker emulates an Intel
+processor, more slowly. Every image from `34c1620` on holds both processors and
+needs no option.
 
 Then fix forward: `git revert` the faulty commit on `main`, and build and push
 the result. It gets a new commit, so a new tag; the old tag is never reused.

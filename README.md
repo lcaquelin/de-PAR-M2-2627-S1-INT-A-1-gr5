@@ -168,7 +168,8 @@ docker buildx imagetools inspect "louisec13012/g05-dbt:$tag"
 `git status` must show nothing to commit. The last command must list
 `linux/amd64` and `linux/arm64`. Then add the push to `docs/reproduce.md`
 (Pushes), update the tags in this section, and apply the retention policy of
-ADR-0006.
+ADR-0006. A library upgrade changes `requirements.txt` and `constraints.txt`
+together: the header of `constraints.txt` says how.
 
 ## Data
 

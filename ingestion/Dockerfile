@@ -4,9 +4,10 @@
 
 # Base image pinned to an exact Python and Debian release, never python:3.14,
 # which changes every time a new Python patch comes out. Python 3.14, as on the
-# platform machine that runs the scheduled jobs (requirements.txt is pinned to
-# the library versions it runs).
-FROM python:3.14.6-slim-bookworm
+# platform machine that runs the scheduled jobs. The digest pins it further:
+# Docker republishes official images under the same tag when Debian gets
+# fixes, and the digest is the one the images in use were built from.
+FROM python:3.14.6-slim-bookworm@sha256:4c92ffcde4dd6f1ff72a24518f49fd4990b27134987dfa31a733badde66df9f8
 
 # No .pyc files written in the image, and logs printed at once, not buffered.
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -16,8 +17,11 @@ WORKDIR /app
 
 # Dependencies first, in a layer of their own: when only a script changes, the
 # next build reuses this layer instead of reinstalling every library.
-COPY ingestion/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# requirements.txt names the libraries the scripts need, at the versions of the
+# platform machine; constraints.txt fixes the version of every library in the
+# image, the dependencies of the dependencies included.
+COPY ingestion/requirements.txt ingestion/constraints.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt
 
 # The scripts, and the schema the consumer checks every event against.
 COPY ingestion/*.py ingestion/clickstream.schema.json ./

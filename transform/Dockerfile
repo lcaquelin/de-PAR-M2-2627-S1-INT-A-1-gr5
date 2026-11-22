@@ -2,8 +2,12 @@
 # BigQuery adapter. Built from the repository root, so that .dockerignore applies:
 #     docker build -f transform/Dockerfile -t <name>:<tag> .
 
-# Same pinned base image as the ingestion image.
-FROM python:3.12.12-slim-bookworm
+# Base image pinned to an exact Python and Debian release, and further by its
+# digest: Docker republishes official images under the same tag when Debian
+# gets fixes, and the digest is the one the images in use were built from.
+# Python 3.12, not 3.14 as for ingestion: dbt-bigquery 1.12.4 declares Python
+# up to 3.13.
+FROM python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd40d8dd8dbcade98e669c
 
 # No .pyc files written in the image, logs printed at once, and no usage
 # statistics sent by dbt to dbt Labs.
@@ -20,8 +24,10 @@ WORKDIR /app
 
 # dbt and its adapter first, in a layer of their own: when only a model
 # changes, the next build reuses this layer instead of reinstalling dbt.
-COPY transform/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# requirements.txt names dbt and its adapter; constraints.txt fixes the version
+# of every library in the image, the dependencies of the dependencies included.
+COPY transform/requirements.txt transform/constraints.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt
 
 # The dbt project, owned by the plain user.
 COPY --chown=app:app transform/ transform/

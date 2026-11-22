@@ -68,6 +68,76 @@ orchestration/       from L07
 infra/               from L08
 ```
 
+## Run the jobs with Docker (L06)
+
+Every job ships as an image on Docker Hub, public (ADR-0006). A new teammate
+needs nothing but Docker Desktop: no Python, no dbt, no library. The commands
+are the same in PowerShell (Windows) and in the Terminal (macOS), except the
+login path in step 3.
+
+| Image | What it runs | Python |
+|---|---|---|
+| `louisec13012/g05-ingestion:3f5507b` | `extract_orders.py`, `consume_clickstream.py`, `land_export.py` | 3.14, as on the platform machine |
+| `louisec13012/g05-dbt:a77856d` | the dbt project in `transform/` | 3.12: `dbt-bigquery` 1.12.4 declares Python up to 3.13 |
+
+Each tag is the short SHA of the commit the image was built from. These are
+the images in use; every push, with its digest, is listed in
+`docs/reproduce.md` (Pushes).
+
+### 1. Pull the images
+
+```powershell
+docker pull louisec13012/g05-ingestion:3f5507b
+docker pull louisec13012/g05-dbt:a77856d
+```
+
+### 2. Check them, with no login
+
+```powershell
+docker run --rm louisec13012/g05-ingestion:3f5507b
+docker run --rm louisec13012/g05-ingestion:3f5507b land_export.py --help
+docker run --rm louisec13012/g05-dbt:a77856d
+docker run --rm louisec13012/g05-dbt:a77856d ls --resource-type model
+```
+
+You should see `Python 3.14.6`; the usage of `land_export.py`; dbt Core
+`1.12.7` with the `bigquery` plugin `1.12.4`; and the 14 dbt models, from
+`marketplace.marts.dim_date` to `marketplace.staging.stg_shipping_details`.
+
+### 3. Lend the jobs your Google login
+
+The jobs that use Google Cloud log in as you: no key and no secret is in any
+image. They need the login file that `gcloud auth application-default login`
+creates once on your machine, lent read-only at each run. Check the connection
+to BigQuery (it reads no table and changes nothing):
+
+Windows (PowerShell):
+
+```powershell
+docker run --rm -v "$env:APPDATA\gcloud\application_default_credentials.json:/secrets/adc.json:ro" -e GOOGLE_APPLICATION_CREDENTIALS=/secrets/adc.json louisec13012/g05-dbt:a77856d debug --connection
+```
+
+macOS (Terminal):
+
+```bash
+docker run --rm -v "$HOME/.config/gcloud/application_default_credentials.json:/secrets/adc.json:ro" -e GOOGLE_APPLICATION_CREDENTIALS=/secrets/adc.json louisec13012/g05-dbt:a77856d debug --connection
+```
+
+You should see `Connection test: [OK connection ok]` and `All checks passed!`.
+The warning `No project ID could be determined` is harmless: the project is set
+in `transform/profiles.yml`.
+
+### 4. Run the jobs
+
+- **dbt:** the same command as step 3, with `build` instead of
+  `debug --connection`. Group members only: it rewrites `g05_silver` and
+  `g05_gold`.
+- **Ingestion:** `extract_orders.py` and `consume_clickstream.py` write to the
+  shared bucket, so they run on the platform machine only (lesson 3), never
+  from a laptop. `land_export.py` reads the legacy CSV export, which holds
+  passwords and card numbers (ADR-0001), so it stays on the platform machine
+  too.
+
 ## Data
 
 The source system is Albert's Marketplace's company repo (link on the course

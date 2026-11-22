@@ -1,8 +1,14 @@
 # Lineage
 
-How each model of `transform/` is built from bronze. The graph is drawn
-from the dependencies dbt computes (`target/manifest.json`, after `dbt parse`);
-`dbt docs generate` then `dbt docs serve` shows the same graph in a browser.
+How each model of `transform/` is built from bronze.
+
+The graph as dbt shows it: `dbt docs generate`, then `dbt docs serve`, run from
+`transform/` on 2026-11-22.
+
+![Lineage graph from dbt docs](lineage.png)
+
+The same graph, drawn from the dependencies dbt computes
+(`target/manifest.json`), so it can be read and changed as text:
 
 ```mermaid
 flowchart LR

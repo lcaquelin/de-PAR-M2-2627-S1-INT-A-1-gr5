@@ -1,0 +1,3 @@
+# dbt and its BigQuery adapter, pinned: the versions this project was checked with.
+dbt-core==1.12.7
+dbt-bigquery==1.12.4

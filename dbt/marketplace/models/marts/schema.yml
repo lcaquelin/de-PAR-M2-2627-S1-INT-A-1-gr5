@@ -1,8 +1,11 @@
 version: 2
 
+# The star schema. Every model states its grain in its description, and a
+# uniqueness test checks exactly the columns that grain names.
+
 models:
   - name: dim_date
-    description: "Date dimension. One row per calendar day. GRAIN: date_day."
+    description: "Date dimension. One row per calendar day, 2020 to 2030. GRAIN: date_day."
     columns:
       - name: date_day
         tests:
@@ -10,20 +13,36 @@ models:
           - not_null
 
   - name: dim_product
-    description: "Product dimension. One row per product catalogue item. GRAIN: product_id."
+    description: "Product dimension. One row per product, from the latest copy of the catalogue, with its review count and average rating. GRAIN: product_id."
     columns:
       - name: product_id
         tests:
           - unique
           - not_null
+      - name: product_name
+        description: "Trimmed name; NULL when the source has none (6 products in the export)."
+        tests:
+          # Warns instead of failing: the source has products without a name,
+          # and the build must still deliver the demand. Each warning lists them.
+          - not_null:
+              config:
+                severity: warn
+      - name: review_count
+        tests:
+          - not_null
+      - name: average_rating
+        tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 5
 
   - name: fct_order_items
-    description: "Fact table for order lines. One row per product item in a customer order. GRAIN: (order_id, product_id)."
+    description: "Fact table for order lines. One row per product in a customer order. GRAIN: (order_id, product_id)."
     tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - order_id
-            - product_id
+          arguments:
+            combination_of_columns: [order_id, product_id]
     columns:
       - name: order_id
         tests:
@@ -32,27 +51,46 @@ models:
         tests:
           - not_null
           - relationships:
-              to: ref('dim_product')
-              field: product_id
+              arguments:
+                to: ref('dim_product')
+                field: product_id
+      - name: country
+        tests:
+          - not_null
+      - name: order_date
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: quantity
+        tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
 
   - name: fct_daily_demand
-    description: "Fact table for daily aggregated demand. One row per product, per customer country, per day. GRAIN: (product_id, country, order_date)."
+    description: "Fact table for daily demand. One row per product, per buyer country, per day. GRAIN: (product_id, country, order_date)."
     tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - product_id
-            - country
-            - order_date
+          arguments:
+            combination_of_columns: [product_id, country, order_date]
     columns:
       - name: product_id
         tests:
           - not_null
           - relationships:
-              to: ref('dim_product')
-              field: product_id
+              arguments:
+                to: ref('dim_product')
+                field: product_id
+      - name: country
+        tests:
+          - not_null
       - name: order_date
         tests:
           - not_null
           - relationships:
-              to: ref('dim_date')
-              field: date_day
+              arguments:
+                to: ref('dim_date')
+                field: date_day

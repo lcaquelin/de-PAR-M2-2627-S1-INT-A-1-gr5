@@ -1,47 +1,76 @@
-# ADR 0005: Materialisation Strategy for Staging and Marts
+# ADR-0005: Staging and intermediate models as views, marts as tables
 
-- **Status:** Accepted
-- **Date:** 2026-11-20
-- **Authors:** Group 5
-
----
+- **Status:** proposed
+- **Date:** 2026-11-22
+- **Authors:** Saumya Joshi, Louise Caquelin
+- **Lesson:** L05
 
 ## Context
-Our data platform transforms raw bronze tables into cleaned staging models and analytical marts (dimensions and facts). We must balance two competing operational pressures:
-1. **Storage Cost:** Storing duplicate copies of raw and intermediate data in BigQuery increases our storage footprint.
-2. **Query Performance & Compute Cost:** Analytical queries and BI dashboards re-reading raw or unindexed data recalculate joins and filters on every run, increasing compute scan fees.
 
-We need an explicit materialisation strategy for each layer of our dbt transformation pipeline.
+dbt builds silver and gold from the bronze external tables, which read the
+connector's Parquet files at query time (ADR-0003, `warehouse/`). Each model
+must be stored one way or another, and the choice is almost invisible in the
+code: one config block in `dbt/marketplace/dbt_project.yml`.
 
----
+The facts that matter:
+
+- **Volume.** The connector's first sync, on 6 Nov, brought 224,237 orders,
+  411,455 order lines, 42,858 products and 200,001 addresses
+  (`ingestion/airbyte/README.md`). `product` syncs as a full copy every day, so
+  its files grow by about 42,858 rows a day.
+- **Build time.** `dbt build` of the first version (4 staging views, 4 marts,
+  29 tests) took about 15 seconds (measured by Dhia on 20 Nov, review of
+  PR #9). The current version, with the address and review joins and 48
+  tests, is not measured yet.
+- **Cost.** BigQuery is billed on demand, with a 50 MiB cap per query by
+  default (ADR-0004). A view stores nothing but reads its sources again every
+  time it is queried; a table is stored, and read cheaply.
+- **Readers.** The ML team reads `fct_daily_demand` once a day, and analysts
+  query gold. Nobody queries staging except dbt itself, once per build.
+- **Freshness of the sources.** Airbyte syncs every 24 hours (ADR-0003), so
+  bronze changes once a day at most.
+
+## Options considered
+
+| Option | For | Against |
+|---|---|---|
+| Everything as views | Always fresh; nothing stored | Every read of gold scans the bronze files again, deduplication windows included, every time |
+| Everything as tables | Fast and cheap to read at every layer | Stale between runs, and every layer stored twice, staging included, though only dbt reads it |
+| **Views, then tables** | Fresh staging, fast marts | A rebuild step, and marts only as fresh as the last `dbt build` |
+| Incremental marts | Cheap rebuilds at scale | We must define what "new" means and handle late rows: an address that arrives late changes the country of past days |
+
+## Criteria
+
+- **Freshness needed.** Daily: the sources change once a day and the ML team
+  reads once a day. Views everywhere buy a freshness nobody uses.
+- **Read cost.** Gold is read many times, so it should be a table. Staging is
+  read once per build, so a view costs one scan per build and no storage.
+- **Storage.** Marts are small (one row per line, or per product, country and
+  day); staging as tables would copy bronze into silver for no reader.
+- **Simplicity.** A full rebuild of about 15 seconds needs no incremental logic.
+
+Views, then tables meets all four. Incremental marts would only win on
+rebuild cost, which is not a problem at this size.
 
 ## Decision
-We adopt a **"Views for Staging, Tables for Marts"** architecture:
 
-1. **Staging layer (`transform/models/staging/`):** Materialised as **`view`** (`+materialized: view` in bronze).
-2. **Marts layer (`transform/models/marts/`):** Materialised as **`table`** (`+materialized: table` in silver).
+Staging and intermediate models are views in `g05_silver`; marts are tables in
+`g05_gold`, rebuilt in full by `dbt build`.
 
----
+## Consequences
 
-## Options Considered
-
-| Option | Pros (Buys Us) | Cons (Costs Us) | Why Chosen / Rejected |
-| :--- | :--- | :--- | :--- |
-| **1. Everything as Views** | Zero duplicate storage cost; staging and marts are always 100% fresh in real-time. | Every BI query and analytical scan pays the full cost of re-executing joins, deduplication, and window functions across millions of rows. | **Rejected:** High analytical read latency and runaway query compute costs. |
-| **2. Everything as Tables** | Blazing fast query reads across all intermediate and gold models. | Stale data between runs; doubles our storage footprint by duplicating raw bronze tables into physical staging tables. | **Rejected:** Wasteful storage spend on intermediate layers that end consumers never query directly. |
-| **3. Views, then Tables (Ours)** | **Fresh staging logic with zero storage footprint; pre-computed, fast, cheap reads for analytical marts.** | Requires a periodic rebuild step (`dbt build`), and marts are only as fresh as the last scheduled pipeline execution. | **Accepted:** Best balance between compute cost, storage efficiency, and BI performance. |
-| **4. Incremental Marts** | Drastically lower compute scan costs for massive, high-volume datasets by only processing new/modified rows. | Adds pipeline complexity: requires reliable update timestamps, merge keys, and intricate logic to handle late-arriving dimensions/reviews. | **Deferred:** At our current data scale (~200k rows), full table replacement takes seconds and carries zero risk of partition drift or duplicate rows. |
-
----
-
-## Consequences & Trigger for Change
-
-### What this layout makes cheap:
-- Staging model definitions can be changed or refactored instantly with zero write/storage cost.
-- Fact and dimension queries (`fct_order_items`, `fct_daily_demand`) perform zero runtime joins across raw sources, minimizing bytes scanned per query.
-
-### What this layout makes awkward:
-- Marts reflect a snapshot as of the last `dbt run`; intraday queries do not see sub-hourly source changes.
-
-### What would force us to change (Trigger):
-If our order volume scales past **10 million rows** and the full table refresh of `fct_order_items` exceeds **15 minutes** or becomes cost-prohibitive in daily rebuild compute, we will transition our fact models to **incremental materialisations** (`incremental_strategy = 'merge'`).
+- **Easier:** staging logic can change without moving any data, and every read
+  of gold scans a small table.
+- **Harder:** gold is only as recent as the last `dbt build`, and nothing runs
+  it on a schedule yet (lesson 7). Every build reads all the bronze files again
+  through the staging views, and the product files grow every day.
+- **To watch:** the time and the bytes billed of each build.
+- **What would change our mind:**
+  - If the marts took an hour to rebuild, we would make `fct_order_items`
+    incremental on `order_date`. It would cost us a definition of "new" and a
+    look-back window for late lines and late addresses.
+  - If the daily rescan of the product copies became the cost, we would make
+    `stg_products` a table, paying its storage.
+  - If a consumer needed minute-fresh data, a daily batch could not serve it at
+    all: we would need views over a streamed table, and pay a full scan on
+    every read.

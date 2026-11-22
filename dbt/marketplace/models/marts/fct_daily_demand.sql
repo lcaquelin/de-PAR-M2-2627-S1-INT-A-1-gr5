@@ -1,13 +1,19 @@
-{{ config(materialized='table') }}
+-- Fact: daily demand. GRAIN: (product_id, country, order_date): one row per
+-- product, per buyer country, per day, for the ML team's forecast.
+--
+-- Built by aggregating fct_order_items, so every line is counted once, in the
+-- country of its buyer's default address.
 
 with line_items as (
+
     select * from {{ ref('fct_order_items') }}
+
 )
 
 select
-    -- Keys (Grain: product_id, country, order_date)
+    -- Keys
     product_id,
-    'Unknown' as country,
+    country,
     order_date,
 
     -- Measures
@@ -16,4 +22,4 @@ select
     count(distinct order_id) as total_orders
 
 from line_items
-group by 1, 2, 3
+group by product_id, country, order_date

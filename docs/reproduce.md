@@ -969,6 +969,11 @@ marketplace.staging.stg_reviews
 marketplace.staging.stg_shipping_details
 ```
 
+**Between the two attempts**, we fixed what she found: both images were
+rebuilt for both processors, under a new tag, `34c1620` (section above). We
+sent her the same instructions with the new tag, and asked her to type the
+commands exactly as written, with no workaround of her own.
+
 **Second attempt, images `34c1620`, commands exactly as written.** Every
 command worked at the first try, on her processor, with no emulation; both
 digests are the ones pushed (`349e3432...`, `d9d663b7...`).

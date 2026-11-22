@@ -77,27 +77,29 @@ login path in step 3.
 
 | Image | What it runs | Python |
 |---|---|---|
-| `louisec13012/g05-ingestion:3f5507b` | `extract_orders.py`, `consume_clickstream.py`, `land_export.py` | 3.14, as on the platform machine |
-| `louisec13012/g05-dbt:a77856d` | the dbt project in `transform/` | 3.12: `dbt-bigquery` 1.12.4 declares Python up to 3.13 |
+| `louisec13012/g05-ingestion:34c1620` | `extract_orders.py`, `consume_clickstream.py`, `land_export.py` | 3.14, as on the platform machine |
+| `louisec13012/g05-dbt:34c1620` | the dbt project in `transform/` | 3.12: `dbt-bigquery` 1.12.4 declares Python up to 3.13 |
 
-Each tag is the short SHA of the commit the image was built from. These are
-the images in use; every push, with its digest, is listed in
-`docs/reproduce.md` (Pushes).
+Each image holds two versions, one for Intel and AMD processors
+(`linux/amd64`) and one for Apple Silicon Macs (`linux/arm64`): Docker picks
+the one that fits the machine. Each tag is the short SHA of the commit the
+image was built from. These are the images in use; every push, with its
+digest, is listed in `docs/reproduce.md` (Pushes).
 
 ### 1. Pull the images
 
 ```powershell
-docker pull louisec13012/g05-ingestion:3f5507b
-docker pull louisec13012/g05-dbt:a77856d
+docker pull louisec13012/g05-ingestion:34c1620
+docker pull louisec13012/g05-dbt:34c1620
 ```
 
 ### 2. Check them, with no login
 
 ```powershell
-docker run --rm louisec13012/g05-ingestion:3f5507b
-docker run --rm louisec13012/g05-ingestion:3f5507b land_export.py --help
-docker run --rm louisec13012/g05-dbt:a77856d
-docker run --rm louisec13012/g05-dbt:a77856d ls --resource-type model
+docker run --rm louisec13012/g05-ingestion:34c1620
+docker run --rm louisec13012/g05-ingestion:34c1620 land_export.py --help
+docker run --rm louisec13012/g05-dbt:34c1620
+docker run --rm louisec13012/g05-dbt:34c1620 ls --resource-type model
 ```
 
 You should see `Python 3.14.6`; the usage of `land_export.py`; dbt Core
@@ -114,13 +116,13 @@ to BigQuery (it reads no table and changes nothing):
 Windows (PowerShell):
 
 ```powershell
-docker run --rm -v "$env:APPDATA\gcloud\application_default_credentials.json:/secrets/adc.json:ro" -e GOOGLE_APPLICATION_CREDENTIALS=/secrets/adc.json louisec13012/g05-dbt:a77856d debug --connection
+docker run --rm -v "$env:APPDATA\gcloud\application_default_credentials.json:/secrets/adc.json:ro" -e GOOGLE_APPLICATION_CREDENTIALS=/secrets/adc.json louisec13012/g05-dbt:34c1620 debug --connection
 ```
 
 macOS (Terminal):
 
 ```bash
-docker run --rm -v "$HOME/.config/gcloud/application_default_credentials.json:/secrets/adc.json:ro" -e GOOGLE_APPLICATION_CREDENTIALS=/secrets/adc.json louisec13012/g05-dbt:a77856d debug --connection
+docker run --rm -v "$HOME/.config/gcloud/application_default_credentials.json:/secrets/adc.json:ro" -e GOOGLE_APPLICATION_CREDENTIALS=/secrets/adc.json louisec13012/g05-dbt:34c1620 debug --connection
 ```
 
 You should see `Connection test: [OK connection ok]` and `All checks passed!`.
@@ -137,6 +139,29 @@ in `transform/profiles.yml`.
   from a laptop. `land_export.py` reads the legacy CSV export, which holds
   passwords and card numbers (ADR-0001), so it stays on the platform machine
   too.
+
+### 5. Build and push a new version (maintainers)
+
+From the repository root, on a clean working tree, so that the image matches a
+commit. Both processors are built at once; this needs Docker Desktop's
+containerd image store (Settings, General, "Use containerd for pulling and
+storing images"). In the macOS Terminal, the first line is
+`tag=$(git rev-parse --short HEAD)`.
+
+```powershell
+git status
+$tag = git rev-parse --short HEAD
+docker build --platform linux/amd64,linux/arm64 -f ingestion/Dockerfile -t "louisec13012/g05-ingestion:$tag" .
+docker build --platform linux/amd64,linux/arm64 -f transform/Dockerfile -t "louisec13012/g05-dbt:$tag" .
+docker push "louisec13012/g05-ingestion:$tag"
+docker push "louisec13012/g05-dbt:$tag"
+docker buildx imagetools inspect "louisec13012/g05-dbt:$tag"
+```
+
+`git status` must show nothing to commit. The last command must list
+`linux/amd64` and `linux/arm64`. Then add the push to `docs/reproduce.md`
+(Pushes), update the tags in this section, and apply the retention policy of
+ADR-0006.
 
 ## Data
 

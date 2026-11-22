@@ -56,8 +56,8 @@ flowchart LR
   end
 
   subgraph hub[Docker Hub, public, L06]
-    img_ingest[[louisec13012/g05-ingestion:3f5507b<br/>Python 3.14, the three scripts]]
-    img_dbt[[louisec13012/g05-dbt:a77856d<br/>Python 3.12, dbt 1.12.7, transform/]]
+    img_ingest[[louisec13012/g05-ingestion:34c1620<br/>Python 3.14, the three scripts<br/>amd64 and arm64]]
+    img_dbt[[louisec13012/g05-dbt:34c1620<br/>Python 3.12, dbt 1.12.7, transform/<br/>amd64 and arm64]]
   end
 
   pg --> airbyte
@@ -114,4 +114,4 @@ they are built.
 | L03 | Three roads into bronze replace the hand landing: the Airbyte connector, `extract_orders.py` and `consume_clickstream.py` with its schema and dead letter queue. Failure modes in [ingestion-failure-modes.md](ingestion-failure-modes.md) |
 | L04 | The working set (`orders`, `order_items`, `product`) loaded from the Airbyte road into native tables in `g05_warehouse`, partitioned by day; `mv_daily_demand`; a 50 MiB cap per query. Measured in [warehouse-tuning.md](warehouse-tuning.md), pricing in ADR-0004, runbook in [runbooks/slow-query.md](runbooks/slow-query.md) |
 | L05 | Silver and gold built by dbt in `transform/`, from the Airbyte road: staging views in `g05_silver`, star schema in `g05_gold`, the twin orders of the history removed, a country per buyer from the default address, ratings aggregated per product. 51 tests, freshness thresholds, acceptance criteria in [acceptance-criteria.md](acceptance-criteria.md), lineage in [lineage.md](lineage.md), materialisations in ADR-0005 |
-| L06 | Both jobs packaged as images, built from the repository root behind an allowlist `.dockerignore`: `ingestion/Dockerfile` (Python 3.14 and the platform machine's library versions) and `transform/Dockerfile` (Python 3.12, dbt 1.12.7), with pinned base images and dependencies, a non-root user and no secret. Pushed to Docker Hub, public, tagged by commit; the dbt image deleted, pulled back and rerun with the same result and digest ([reproduce.md](reproduce.md)); tags, rollback and retention in ADR-0006; installation notes in the README |
+| L06 | Both jobs packaged as images, built from the repository root behind an allowlist `.dockerignore`: `ingestion/Dockerfile` (Python 3.14 and the platform machine's library versions) and `transform/Dockerfile` (Python 3.12, dbt 1.12.7), with pinned base images and dependencies, a non-root user and no secret. Built for Intel and Apple Silicon processors (`linux/amd64`, `linux/arm64`) and pushed to Docker Hub, public, tagged by commit; the dbt image deleted, pulled back and rerun with the same result and digest ([reproduce.md](reproduce.md)); tags, rollback and retention in ADR-0006; installation notes in the README |

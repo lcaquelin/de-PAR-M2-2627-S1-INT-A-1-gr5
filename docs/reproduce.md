@@ -500,10 +500,15 @@ PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> gcloud storage du --summarize gs://data
 
 Every pushed image, with the digest to roll back to (ADR-0006).
 
-| Image | Tag (commit) | Pushed | Digest |
-|---|---|---|---|
-| `louisec13012/g05-dbt` | `a77856d` | 2026-11-22 | `sha256:e01c6a4e8802d5704af02bbd0b7d7e3c1236536c26ac9cf1542eb75392a4d828` |
-| `louisec13012/g05-ingestion` | `3f5507b` | 2026-11-22 | `sha256:07923a3efa135fbc4cc4fef570a34d703bbd77aca6728b2f503aab3cd505169e` |
+| Image | Tag (commit) | Processors | Pushed | Digest |
+|---|---|---|---|---|
+| `louisec13012/g05-dbt` | `a77856d` | amd64 | 2026-11-22 | `sha256:e01c6a4e8802d5704af02bbd0b7d7e3c1236536c26ac9cf1542eb75392a4d828` |
+| `louisec13012/g05-ingestion` | `3f5507b` | amd64 | 2026-11-22 | `sha256:07923a3efa135fbc4cc4fef570a34d703bbd77aca6728b2f503aab3cd505169e` |
+| `louisec13012/g05-dbt` | `34c1620` | amd64, arm64 | 2026-11-22 | `sha256:d9d663b7a6e7b77ebe09354a0fb7ff06d971db177017adec3cffc714170cf90c` |
+| `louisec13012/g05-ingestion` | `34c1620` | amd64, arm64 | 2026-11-22 | `sha256:349e3432a7376d55cf347f7abcd3bcec43f9b5115cb5531dbd3f281c7746fef6` |
+
+The `34c1620` images are the ones in use; the two above them are kept for
+rollback and as evidence (ADR-0006).
 
 ## The ingestion image: build, checks and push
 
@@ -594,6 +599,267 @@ The push refers to repository [docker.io/louisec13012/g05-ingestion]
 3f5507b: digest: sha256:07923a3efa135fbc4cc4fef570a34d703bbd77aca6728b2f503aab3cd505169e size: 856
 ```
 
+## Both processors: the images rebuilt for Apple Silicon
+
+A tester on an Apple Silicon Mac could not pull the first images: they were
+built on a Windows PC for Intel and AMD processors only (`linux/amd64`), and
+Docker found no version for her `arm64` machine. Both images were rebuilt at
+commit `34c1620` for both processors at once. The Dockerfiles did not change.
+
+The `amd64` half was reused from the earlier build (`CACHED`): its manifests,
+`sha256:3848b120...` for dbt and `sha256:5fb1b041...` for ingestion, are the
+ones of `a77856d` and `3f5507b`, so the reproduction above holds for it. The
+`arm64` half was checked on the same PC, where Docker emulates that processor
+(`--platform linux/arm64`): `aarch64` is Linux's name for it.
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> git status
+>> git log --oneline -1
+On branch l06/images-that-reproduce
+Your branch is up to date with 'origin/l06/images-that-reproduce'.
+
+nothing to commit, working tree clean
+34c1620 (HEAD -> l06/images-that-reproduce, origin/l06/images-that-reproduce) docs: architecture at L06, both jobs as images on Docker Hub, ADR-0006 and change log
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker build --platform linux/amd64,linux/arm64 -f transform/Dockerfile -t louisec13012/g05-dbt:34c1620 .
+[+] Building 336.7s (23/23) FINISHED                                                                docker:desktop-linux
+ => [internal] load build definition from Dockerfile                                                                0.0s
+ => => transferring dockerfile: 1.78kB                                                                              0.0s
+ => [linux/arm64 internal] load metadata for docker.io/library/python:3.12.12-slim-bookworm                         3.8s
+ => [linux/amd64 internal] load metadata for docker.io/library/python:3.12.12-slim-bookworm                         1.1s
+ => [auth] library/python:pull token for registry-1.docker.io                                                       0.0s
+ => [internal] load .dockerignore                                                                                   0.0s
+ => => transferring context: 1.37kB                                                                                 0.0s
+ => [linux/arm64 1/8] FROM docker.io/library/python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0f  6.0s
+ => => resolve docker.io/library/python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd4  0.0s
+ => => sha256:b00559a184b371583b8ee2b8b5705bb6f9f1d57171c482a160f674b1c5a631fc 250B / 250B                          0.2s
+ => => sha256:7d7d63e37187049e51dd6c005cabc48e1f49168584d7ad8623bf2684df4dc095 13.60MB / 13.60MB                    2.3s
+ => => sha256:2a131c235be7a6739f95b0703a577583b0a0d8e6bf4eea8b271f3cb0b09adb18 3.35MB / 3.35MB                      2.8s
+ => => sha256:eb04ef52de3a23999fcda632f100324a4d1dbebd588b4df190c4a172bb88c603 28.12MB / 28.12MB                    4.8s
+ => => extracting sha256:eb04ef52de3a23999fcda632f100324a4d1dbebd588b4df190c4a172bb88c603                           0.6s
+ => => extracting sha256:2a131c235be7a6739f95b0703a577583b0a0d8e6bf4eea8b271f3cb0b09adb18                           0.1s
+ => => extracting sha256:7d7d63e37187049e51dd6c005cabc48e1f49168584d7ad8623bf2684df4dc095                           0.3s
+ => => extracting sha256:b00559a184b371583b8ee2b8b5705bb6f9f1d57171c482a160f674b1c5a631fc                           0.0s
+ => [internal] load build context                                                                                   0.0s
+ => => transferring context: 42.51kB                                                                                0.0s
+ => [linux/amd64 1/8] FROM docker.io/library/python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0f  0.0s
+ => => resolve docker.io/library/python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd4  0.0s
+ => CACHED [linux/amd64 2/8] RUN useradd --create-home --uid 10001 app                                              0.0s
+ => CACHED [linux/amd64 3/8] WORKDIR /app                                                                           0.0s
+ => CACHED [linux/amd64 4/8] COPY transform/requirements.txt .                                                      0.0s
+ => CACHED [linux/amd64 5/8] RUN pip install --no-cache-dir -r requirements.txt                                     0.0s
+ => CACHED [linux/amd64 6/8] COPY --chown=app:app transform/ transform/                                             0.0s
+ => CACHED [linux/amd64 7/8] WORKDIR /app/transform                                                                 0.0s
+ => CACHED [linux/amd64 8/8] RUN dbt deps                                                                           0.0s
+ => [linux/arm64 2/8] RUN useradd --create-home --uid 10001 app                                                     2.2s
+ => [linux/arm64 3/8] WORKDIR /app                                                                                  0.0s
+ => [linux/arm64 4/8] COPY transform/requirements.txt .                                                             0.0s
+ => [linux/arm64 5/8] RUN pip install --no-cache-dir -r requirements.txt                                          286.6s
+ => [linux/arm64 6/8] COPY --chown=app:app transform/ transform/                                                    0.1s
+ => [linux/arm64 7/8] WORKDIR /app/transform                                                                        0.0s
+ => [linux/arm64 8/8] RUN dbt deps                                                                                 20.7s
+ => exporting to image                                                                                             17.0s
+ => => exporting layers                                                                                            16.9s
+ => => exporting manifest sha256:3848b1209c5a21d7cf781a402938b58910b9c2da2b7648a324fd25f580d3efe4                   0.0s
+ => => exporting config sha256:02e1052c354a9ed4e62704c01f41df5fdeee753da6bbd40e36809628f7164caa                     0.0s
+ => => exporting attestation manifest sha256:10a344ed8765064459bef0883cd6456dd0858df0cb7f741ed7336243af7e3b7f       0.0s
+ => => exporting manifest sha256:29d56b3bb637a4f2a19ab069f0200c01dee54cb8963e376535cfb131b9e70725                   0.0s
+ => => exporting config sha256:9f758362816b7f33e547d2b8cc6f0142517c3059789966bbc33456ac859d563c                     0.0s
+ => => exporting attestation manifest sha256:1dbc49ef26c1125020d4f6bf0a20b50ece85a88c7f7ee471a4b7238f8ddd2cf1       0.0s
+ => => exporting manifest list sha256:d9d663b7a6e7b77ebe09354a0fb7ff06d971db177017adec3cffc714170cf90c              0.0s
+ => => naming to docker.io/louisec13012/g05-dbt:34c1620                                                             0.0s
+ => => unpacking to docker.io/louisec13012/g05-dbt:34c1620                                                          0.0s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/u51jj3lw20acq27qbgybk7r7p
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker build --platform linux/amd64,linux/arm64 -f ingestion/Dockerfile -t louisec13012/g05-ingestion:34c1620 .
+[+] Building 133.9s (19/19) FINISHED                                                                docker:desktop-linux
+ => [internal] load build definition from Dockerfile                                                                0.0s
+ => => transferring dockerfile: 1.65kB                                                                              0.0s
+ => [linux/amd64 internal] load metadata for docker.io/library/python:3.14.6-slim-bookworm                          0.9s
+ => [linux/arm64 internal] load metadata for docker.io/library/python:3.14.6-slim-bookworm                          1.2s
+ => [auth] library/python:pull token for registry-1.docker.io                                                       0.0s
+ => [internal] load .dockerignore                                                                                   0.0s
+ => => transferring context: 1.37kB                                                                                 0.0s
+ => [linux/arm64 1/6] FROM docker.io/library/python:3.14.6-slim-bookworm@sha256:4c92ffcde4dd6f1ff72a24518f49fd4990  4.8s
+ => => resolve docker.io/library/python:3.14.6-slim-bookworm@sha256:4c92ffcde4dd6f1ff72a24518f49fd4990b27134987dfa  0.0s
+ => => sha256:705cda3d1a9b265377301f2629f707ed28fa722f97e76bea3d6ab77604088597 249B / 249B                          0.1s
+ => => sha256:f1e1847f3fc4d9bb975d9571a67761b8cfe846cfca09235cbc6b7012d7b4fc63 12.90MB / 12.90MB                    2.2s
+ => => sha256:6db1859328975d9c3f6e7f9e77b547d7930e89922e788ff27b3f9dbc18c5294b 3.35MB / 3.35MB                      1.4s
+ => => sha256:0f5d7465a5bb9d419f60c93d126a161286c73a1ede4a8b2e46bd5e7ad5782cc7 28.12MB / 28.12MB                    3.8s
+ => => extracting sha256:0f5d7465a5bb9d419f60c93d126a161286c73a1ede4a8b2e46bd5e7ad5782cc7                           0.6s
+ => => extracting sha256:6db1859328975d9c3f6e7f9e77b547d7930e89922e788ff27b3f9dbc18c5294b                           0.1s
+ => => extracting sha256:f1e1847f3fc4d9bb975d9571a67761b8cfe846cfca09235cbc6b7012d7b4fc63                           0.3s
+ => => extracting sha256:705cda3d1a9b265377301f2629f707ed28fa722f97e76bea3d6ab77604088597                           0.0s
+ => [internal] load build context                                                                                   0.1s
+ => => transferring context: 23.63kB                                                                                0.1s
+ => [linux/amd64 1/6] FROM docker.io/library/python:3.14.6-slim-bookworm@sha256:4c92ffcde4dd6f1ff72a24518f49fd4990  0.0s
+ => => resolve docker.io/library/python:3.14.6-slim-bookworm@sha256:4c92ffcde4dd6f1ff72a24518f49fd4990b27134987dfa  0.0s
+ => CACHED [linux/amd64 2/6] WORKDIR /app                                                                           0.0s
+ => CACHED [linux/amd64 3/6] COPY ingestion/requirements.txt .                                                      0.0s
+ => CACHED [linux/amd64 4/6] RUN pip install --no-cache-dir -r requirements.txt                                     0.0s
+ => CACHED [linux/amd64 5/6] COPY ingestion/*.py ingestion/clickstream.schema.json ./                               0.0s
+ => CACHED [linux/amd64 6/6] RUN useradd --create-home --uid 10001 app                                              0.0s
+ => [linux/arm64 2/6] WORKDIR /app                                                                                  0.1s
+ => [linux/arm64 3/6] COPY ingestion/requirements.txt .                                                             0.0s
+ => [linux/arm64 4/6] RUN pip install --no-cache-dir -r requirements.txt                                          118.6s
+ => [linux/arm64 5/6] COPY ingestion/*.py ingestion/clickstream.schema.json ./                                      0.1s
+ => [linux/arm64 6/6] RUN useradd --create-home --uid 10001 app                                                     0.4s
+ => exporting to image                                                                                              8.4s
+ => => exporting layers                                                                                             8.3s
+ => => exporting manifest sha256:5fb1b0419bc7b7d5cb44ed93229419b0fc9522ddb108aefa1e07f36af1cf0de8                   0.0s
+ => => exporting config sha256:a4462f35f3fe49a5725a48d6f4e46c141e318eece5290d85d2c6e5fc4027cfb0                     0.0s
+ => => exporting attestation manifest sha256:f21aa7c5335fee0a1ae2cf13078bc85377f88a8c49573ad757b47828bf888566       0.0s
+ => => exporting manifest sha256:a7e7a128c3318b62f80eeeef54d2355a7f09dd50a19a24092dca843e40ab7f8e                   0.0s
+ => => exporting config sha256:d6d73c5aa670b0f873ece6319eea5802a6eedba48fabb88ce1f5e63f027da000                     0.0s
+ => => exporting attestation manifest sha256:b25fc8140702b81741a478b387206c9d49462294f330d56441bac3aef60efacf       0.0s
+ => => exporting manifest list sha256:349e3432a7376d55cf347f7abcd3bcec43f9b5115cb5531dbd3f281c7746fef6              0.0s
+ => => naming to docker.io/louisec13012/g05-ingestion:34c1620                                                       0.0s
+ => => unpacking to docker.io/louisec13012/g05-ingestion:34c1620                                                    0.0s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/dyf8jogb7bidwffmjz304cqdi
+```
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker run --rm --platform linux/arm64 louisec13012/g05-ingestion:34c1620 -c "import platform, pandas, numpy, pyarrow, psycopg, confluent_kafka, jsonschema; print(platform.machine(), pandas.__version__, numpy.__version__, pyarrow.__version__, psycopg.__version__, confluent_kafka.__version__)"
+aarch64 3.0.6 2.5.3 25.0.1 3.3.8 2.16.1
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker run --rm --platform linux/arm64 --entrypoint whoami louisec13012/g05-ingestion:34c1620
+app
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker run --rm --platform linux/arm64 louisec13012/g05-dbt:34c1620 ls --resource-type model
+20:30:33  Running with dbt=1.12.7
+20:30:41  Registered adapter: bigquery=1.12.4
+20:30:42  Unable to do partial parsing because saved manifest not found. Starting full parse.
+20:31:04  Found 14 models, 1 analysis, 51 data tests, 7 sources, 679 macros
+marketplace.marts.dim_date
+marketplace.marts.dim_product
+marketplace.marts.fct_daily_demand
+marketplace.marts.fct_order_items
+marketplace.intermediate.int_customer_country
+marketplace.intermediate.int_orders_without_twins
+marketplace.intermediate.int_product_ratings
+marketplace.staging.stg_customer_shipping
+marketplace.staging.stg_order_items
+marketplace.staging.stg_orders
+marketplace.staging.stg_product_reviews
+marketplace.staging.stg_products
+marketplace.staging.stg_reviews
+marketplace.staging.stg_shipping_details
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker run --rm --platform linux/arm64 --entrypoint whoami louisec13012/g05-dbt:34c1620
+app
+```
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker push louisec13012/g05-dbt:34c1620
+The push refers to repository [docker.io/louisec13012/g05-dbt]
+f481edcdf4cd: Pushed
+44136fa355b3: Already exists
+a93a30baae1c: Pushed
+84a2afebaf4d: Layer already exists
+2e8ff2a71e95: Layer already exists
+f9f25941dc13: Layer already exists
+dbeb2af0e7bd: Layer already exists
+53c31e8b9c29: Layer already exists
+2ad90ee71b19: Layer already exists
+9f26d91311bc: Layer already exists
+a46d93cc7879: Layer already exists
+7dd8fbd236ad: Layer already exists
+4f4fb700ef54: Layer already exists
+8da4eb8ecb31: Layer already exists
+eb04ef52de3a: Pushed
+2a131c235be7: Pushed
+7d7d63e37187: Pushed
+b00559a184b3: Pushed
+4ba097f158be: Pushed
+036081a6f416: Pushed
+38add8a81cfc: Pushed
+b2a1c641164a: Pushed
+06b271dd399a: Pushed
+d1c4df98f46a: Pushed
+34c1620: digest: sha256:d9d663b7a6e7b77ebe09354a0fb7ff06d971db177017adec3cffc714170cf90c size: 1609
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker push louisec13012/g05-ingestion:34c1620
+The push refers to repository [docker.io/louisec13012/g05-ingestion]
+ee98d210e297: Pushed
+44136fa355b3: Already exists
+0a5ebd0c76bc: Pushed
+039e6f9f9752: Layer already exists
+77bb653eeeca: Layer already exists
+29699cdf3794: Layer already exists
+8603c0a5e324: Layer already exists
+99462e3e4b3f: Layer already exists
+9295633447b3: Layer already exists
+686095e07096: Layer already exists
+9872ff8137b1: Layer already exists
+2d2c57b030dd: Layer already exists
+0f5d7465a5bb: Pushed
+6db185932897: Pushed
+f1e1847f3fc4: Pushed
+705cda3d1a9b: Pushed
+433e35e8f307: Pushed
+39e82201e651: Pushed
+8b13b753f86b: Pushed
+0903227fda28: Pushed
+f9d6af2ebb53: Pushed
+34c1620: digest: sha256:349e3432a7376d55cf347f7abcd3bcec43f9b5115cb5531dbd3f281c7746fef6 size: 1609
+```
+
+What Docker Hub now holds under each tag: one version per processor, and two
+`unknown/unknown` entries that carry build metadata.
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker buildx imagetools inspect louisec13012/g05-dbt:34c1620
+Name:      docker.io/louisec13012/g05-dbt:34c1620
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:d9d663b7a6e7b77ebe09354a0fb7ff06d971db177017adec3cffc714170cf90c
+
+Manifests:
+  Name:        docker.io/louisec13012/g05-dbt:34c1620@sha256:3848b1209c5a21d7cf781a402938b58910b9c2da2b7648a324fd25f580d3efe4
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+
+  Name:        docker.io/louisec13012/g05-dbt:34c1620@sha256:29d56b3bb637a4f2a19ab069f0200c01dee54cb8963e376535cfb131b9e70725
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm64
+
+  Name:        docker.io/louisec13012/g05-dbt:34c1620@sha256:10a344ed8765064459bef0883cd6456dd0858df0cb7f741ed7336243af7e3b7f
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations:
+    vnd.docker.reference.digest: sha256:3848b1209c5a21d7cf781a402938b58910b9c2da2b7648a324fd25f580d3efe4
+    vnd.docker.reference.type:   attestation-manifest
+
+  Name:        docker.io/louisec13012/g05-dbt:34c1620@sha256:1dbc49ef26c1125020d4f6bf0a20b50ece85a88c7f7ee471a4b7238f8ddd2cf1
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations:
+    vnd.docker.reference.digest: sha256:29d56b3bb637a4f2a19ab069f0200c01dee54cb8963e376535cfb131b9e70725
+    vnd.docker.reference.type:   attestation-manifest
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker buildx imagetools inspect louisec13012/g05-ingestion:34c1620
+Name:      docker.io/louisec13012/g05-ingestion:34c1620
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:349e3432a7376d55cf347f7abcd3bcec43f9b5115cb5531dbd3f281c7746fef6
+
+Manifests:
+  Name:        docker.io/louisec13012/g05-ingestion:34c1620@sha256:5fb1b0419bc7b7d5cb44ed93229419b0fc9522ddb108aefa1e07f36af1cf0de8
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+
+  Name:        docker.io/louisec13012/g05-ingestion:34c1620@sha256:a7e7a128c3318b62f80eeeef54d2355a7f09dd50a19a24092dca843e40ab7f8e
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm64
+
+  Name:        docker.io/louisec13012/g05-ingestion:34c1620@sha256:f21aa7c5335fee0a1ae2cf13078bc85377f88a8c49573ad757b47828bf888566
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations:
+    vnd.docker.reference.type:   attestation-manifest
+    vnd.docker.reference.digest: sha256:5fb1b0419bc7b7d5cb44ed93229419b0fc9522ddb108aefa1e07f36af1cf0de8
+
+  Name:        docker.io/louisec13012/g05-ingestion:34c1620@sha256:b25fc8140702b81741a478b387206c9d49462294f330d56441bac3aef60efacf
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations:
+    vnd.docker.reference.digest: sha256:a7e7a128c3318b62f80eeeef54d2355a7f09dd50a19a24092dca843e40ab7f8e
+    vnd.docker.reference.type:   attestation-manifest
+```
+
 ## Retention: the deletion run
 
 ADR-0006: a test build gets a local tag, is never pushed, and is removed once
@@ -614,11 +880,13 @@ IMAGE   ID             DISK USAGE   CONTENT SIZE   EXTRA
 ```
 
 On Docker Hub, the tags of both repositories, listed through Docker Hub's
-public API on 2026-11-22. Each repository holds one tag, the one in use, with
-the digest its push printed, and `latest` exists in neither. Under ADR-0006
-nothing on Docker Hub is due for deletion yet: a tag goes once two newer tags
-of the same image have been pushed, unless this page cites it as evidence, and
-evidence tags go once the marks are published.
+public API on 2026-11-22, before the rebuild for both processors. Each
+repository held one tag, with the digest its push printed, and `latest` exists
+in neither. The rebuild added `34c1620` to each (Pushes); the earlier tag stays
+as the rollback target. Under ADR-0006 nothing on Docker Hub is due for
+deletion yet: a tag goes once two newer tags of the same image have been
+pushed, unless this page cites it as evidence, and evidence tags go once the
+marks are published.
 
 ```text
 PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> (Invoke-RestMethod "https://hub.docker.com/v2/namespaces/louisec13012/repositories/g05-dbt/tags").results | Select-Object name, digest, last_updated

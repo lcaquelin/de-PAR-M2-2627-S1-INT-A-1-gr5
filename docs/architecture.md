@@ -16,12 +16,16 @@ line with the GDPR.
 
 ## Target architecture
 
-Status at L04: **bronze is built and fed by three roads**: a connector, a
+Status at L05: **bronze is built and fed by three roads**: a connector, a
 hand-written extractor and a stream consumer. **The working set is loaded into
 native BigQuery tables** (`g05_warehouse`), partitioned by day, with a
 materialised view for daily demand and a cap on every query
-([warehouse-tuning.md](warehouse-tuning.md)). Every other box is planned and
-names the lesson that builds it. The L02 hand landing (`land_export.py`) was a
+([warehouse-tuning.md](warehouse-tuning.md)). **Silver and gold are built by
+dbt** (`transform/`): views in `g05_silver`, one row per key with each defect
+fixed in one place, and a star schema of tables in `g05_gold`, checked by 48
+tests on every build ([acceptance-criteria.md](acceptance-criteria.md),
+[lineage.md](lineage.md)). Every other box is planned and names the lesson that
+builds it. The L02 hand landing (`land_export.py`) was a
 one-off: its files stay in `bronze/<table>/`.
 
 ```mermaid
@@ -44,8 +48,8 @@ flowchart LR
   subgraph bq[BigQuery, europe-west1]
     ext[g05_bronze<br/>external tables over the bucket<br/>L02 landing, Airbyte road]
     wh[(g05_warehouse, L04<br/>orders, order_items, product: native,<br/>partitioned by day, duplicates kept<br/>mv_daily_demand<br/>capped at 50 MiB per query)]
-    silver[(Silver<br/>dbt staging<br/>L05)]
-    gold[(Gold<br/>star schemas<br/>L05)]
+    silver[(g05_silver, L05<br/>dbt views: staging, intermediate<br/>one row per key, defects fixed)]
+    gold[(g05_gold, L05<br/>dbt tables: star schema<br/>fct_order_items, fct_daily_demand<br/>dim_product, dim_date)]
   end
 
   pg --> airbyte
@@ -56,7 +60,7 @@ flowchart LR
   consume -- "valid events: bronze/clickstream/, rejected: bronze/_dlq/" --> bronze
   bronze -. "read in place" .-> ext
   ext -- "load the working set (L04)" --> wh
-  bronze -- "dbt (L05)" --> silver
+  ext -- "dbt (L05)" --> silver
   silver --> gold
   wh --> analysts
   gold --> analysts[Analysts<br/>reports]
@@ -88,6 +92,7 @@ built.
 | [0002](adr/0002-bronze-layout.md) | Bronze as snappy Parquet, partitioned by day | accepted |
 | [0003](adr/0003-ingestion-modes.md) | Database by id cursor and daily snapshots, clickstream by stream; CDC rejected for now | accepted |
 | [0004](adr/0004-warehouse-pricing.md) | BigQuery on demand, capped at 50 MiB per query; no capacity commitment | proposed |
+| [0005](adr/0005-materialisations.md) | Staging and intermediate models as views, marts as tables | proposed |
 
 ## Change log
 
@@ -97,3 +102,4 @@ built.
 | L02 | Bronze built in the group bucket; external tables in `g05_bronze`; access and lifecycle noted |
 | L03 | Three roads into bronze replace the hand landing: the Airbyte connector, `extract_orders.py` and `consume_clickstream.py` with its schema and dead letter queue. Failure modes in [ingestion-failure-modes.md](ingestion-failure-modes.md) |
 | L04 | The working set (`orders`, `order_items`, `product`) loaded from the Airbyte road into native tables in `g05_warehouse`, partitioned by day; `mv_daily_demand`; a 50 MiB cap per query. Measured in [warehouse-tuning.md](warehouse-tuning.md), pricing in ADR-0004, runbook in [runbooks/slow-query.md](runbooks/slow-query.md) |
+| L05 | Silver and gold built by dbt in `transform/`, from the Airbyte road: staging views in `g05_silver`, star schema in `g05_gold`, a country per buyer from the default address, ratings aggregated per product. 48 tests, freshness thresholds, acceptance criteria in [acceptance-criteria.md](acceptance-criteria.md), lineage in [lineage.md](lineage.md), materialisations in ADR-0005 |

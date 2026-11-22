@@ -1,6 +1,6 @@
 # Lineage
 
-How each model of `dbt/marketplace` is built from bronze. The graph is drawn
+How each model of `transform/` is built from bronze. The graph is drawn
 from the dependencies dbt computes (`target/manifest.json`, after `dbt parse`);
 `dbt docs generate` then `dbt docs serve` shows the same graph in a browser.
 

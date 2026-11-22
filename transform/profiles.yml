@@ -1,7 +1,7 @@
 # How dbt connects to BigQuery. There is no secret in this file: dbt logs in
 # with your own Google account (Application Default Credentials), like the
 # ingestion scripts. Log in once with: gcloud auth application-default login
-# dbt finds this file because you run it from this folder (dbt/marketplace).
+# dbt finds this file because you run it from this folder (transform).
 marketplace:
   target: dev
   outputs:

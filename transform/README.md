@@ -16,7 +16,7 @@ access to the class project `data-engineering-i1`.
    gcloud auth application-default login
    ```
 
-2. From this folder (`dbt/marketplace`), install dbt at the pinned versions,
+2. From this folder (`transform`), install dbt at the pinned versions,
    then the dbt packages at the versions in `package-lock.yml`:
 
    ```
@@ -48,6 +48,7 @@ bq query --use_legacy_sql=false < warehouse/00_bronze_airbyte_external.sql
 
 | Folder | What | Lands in |
 |---|---|---|
+| `models/sources.yml` | The bronze tables dbt reads, with their freshness thresholds and why | |
 | `models/staging/` | One view per bronze table: one row per key, typed, with the defect it fixes named in its header | `g05_silver` |
 | `models/intermediate/` | The two joins that could copy rows, made safe: one country per customer (from their default address), one rating per product (reviews aggregated first) | `g05_silver` |
 | `models/marts/` | The star schema: `fct_order_items`, `fct_daily_demand`, `dim_product`, `dim_date` | `g05_gold` |

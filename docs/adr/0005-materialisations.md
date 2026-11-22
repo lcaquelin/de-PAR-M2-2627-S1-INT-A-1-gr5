@@ -10,7 +10,7 @@
 dbt builds silver and gold from the bronze external tables, which read the
 connector's Parquet files at query time (ADR-0003, `warehouse/`). Each model
 must be stored one way or another, and the choice is almost invisible in the
-code: one config block in `dbt/marketplace/dbt_project.yml`.
+code: one config block in `transform/dbt_project.yml`.
 
 The facts that matter:
 
@@ -18,10 +18,11 @@ The facts that matter:
   411,455 order lines, 42,858 products and 200,001 addresses
   (`ingestion/airbyte/README.md`). `product` syncs as a full copy every day, so
   its files grow by about 42,858 rows a day.
-- **Build time.** `dbt build` of the first version (4 staging views, 4 marts,
-  29 tests) took about 15 seconds (measured by Dhia on 20 Nov, review of
-  PR #9). The current version, with the address and review joins and 48
-  tests, is not measured yet.
+- **Build time.** `dbt build` takes 45 seconds for 13 models and 48 tests
+  (measured by Louise on 22 Nov; the first version, 8 models and 29 tests,
+  took about 15 seconds, measured by Dhia on 20 Nov). The marts it builds:
+  `fct_order_items`, 413,900 rows, reading 50.9 MiB; `fct_daily_demand`,
+  370,800 rows, reading 23.8 MiB; `dim_product`, 42,900 rows, reading 32.9 MiB.
 - **Cost.** BigQuery is billed on demand, with a 50 MiB cap per query by
   default (ADR-0004). A view stores nothing but reads its sources again every
   time it is queried; a table is stored, and read cheaply.
@@ -47,7 +48,7 @@ The facts that matter:
   read once per build, so a view costs one scan per build and no storage.
 - **Storage.** Marts are small (one row per line, or per product, country and
   day); staging as tables would copy bronze into silver for no reader.
-- **Simplicity.** A full rebuild of about 15 seconds needs no incremental logic.
+- **Simplicity.** A full rebuild of 45 seconds needs no incremental logic.
 
 Views, then tables meets all four. Incremental marts would only win on
 rebuild cost, which is not a problem at this size.
@@ -64,7 +65,11 @@ Staging and intermediate models are views in `g05_silver`; marts are tables in
 - **Harder:** gold is only as recent as the last `dbt build`, and nothing runs
   it on a schedule yet (lesson 7). Every build reads all the bronze files again
   through the staging views, and the product files grow every day.
-- **To watch:** the time and the bytes billed of each build.
+- **To watch:** the time and the bytes billed of each build. `fct_order_items`
+  already reads 50.9 MiB, just above the 50 MiB cap that ADR-0004 sets per
+  query. dbt does not apply that cap today, since the profile sets no
+  `maximum_bytes_billed`. If we add it, this model is refused until the cap is
+  raised for dbt or the model reads less.
 - **What would change our mind:**
   - If the marts took an hour to rebuild, we would make `fct_order_items`
     incremental on `order_date`. It would cost us a definition of "new" and a

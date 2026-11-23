@@ -72,13 +72,17 @@ resource "google_bigquery_dataset" "bronze" {
 }
 
 # The three datasets below were made outside Terraform in lessons 4 and 5,
-# and are adopted as they are: no description and no labels.
+# and are adopted as they were: no labels, and no description.
 
 # The working set, loaded into native tables partitioned by day (lesson 4,
-# warehouse/01_native_tables.sql).
+# warehouse/01_native_tables.sql). Unlike silver and gold, it now has a
+# description, written here: in the drift test of 2026-11-23, an apply that
+# should have removed a description set by hand reported success and left
+# it in place, so an absent description cannot be enforced (docs/infra.md).
 resource "google_bigquery_dataset" "warehouse" {
-  dataset_id = "${var.group}_warehouse"
-  location   = "europe-west1"
+  dataset_id  = "${var.group}_warehouse"
+  location    = "europe-west1"
+  description = "Lesson 4 warehouse: native tables, partitioned by day. Managed by Terraform in infra/terraform."
 }
 
 # Silver: the staging and intermediate views built by dbt (lesson 5).

@@ -77,7 +77,7 @@ login path in step 3 and the first line of step 5.
 
 | Image | What it runs | Python |
 |---|---|---|
-| `louisec13012/g05-ingestion:34c1620` | `extract_orders.py`, `consume_clickstream.py`, `land_export.py` | 3.14, as on the platform machine |
+| `louisec13012/g05-ingestion:34c1620` | `extract_orders.py`, `consume_clickstream.py`, `land_export.py` | 3.14.6; the platform machine runs 3.14.8, the same 3.14 line |
 | `louisec13012/g05-dbt:34c1620` | the dbt project in `transform/` | 3.12: `dbt-bigquery` 1.12.4 declares Python up to 3.13 |
 
 Each image holds two versions, one for Intel and AMD processors

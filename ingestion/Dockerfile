@@ -3,10 +3,12 @@
 #     docker build -f ingestion/Dockerfile -t <name>:<tag> .
 
 # Base image pinned to an exact Python and Debian release, never python:3.14,
-# which changes every time a new Python patch comes out. Python 3.14, as on the
-# platform machine that runs the scheduled jobs. The digest pins it further:
-# Docker republishes official images under the same tag when Debian gets
-# fixes, and the digest is the one the images in use were built from.
+# which changes every time a new Python patch comes out. Python 3.14, the line
+# the platform machine runs for the scheduled jobs: 3.14.8 there, 3.14.6 here;
+# patch releases of one line bring bug and security fixes only. The digest pins
+# it further: Docker republishes official images under the same tag when
+# Debian gets fixes, and the digest is the one the images in use were built
+# from.
 FROM python:3.14.6-slim-bookworm@sha256:4c92ffcde4dd6f1ff72a24518f49fd4990b27134987dfa31a733badde66df9f8
 
 # No .pyc files written in the image, and logs printed at once, not buffered.

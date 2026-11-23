@@ -36,3 +36,6 @@ orchestration/logs/
 .idea/
 .DS_Store
 Thumbs.db
+
+logs/
+dbt/

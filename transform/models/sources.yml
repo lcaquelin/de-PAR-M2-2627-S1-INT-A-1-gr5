@@ -58,6 +58,15 @@ sources:
           freshness:
             warn_after: {count: 3, period: day}
             error_after: {count: 7, period: day}
+        columns:
+          - name: address_id
+            description: "Foreign key to shipping_details."
+          - name: c_id
+            description: "Customer identifier (pseudonymous)."
+            meta:
+              classification: "pseudonymous_id"
+          - name: is_default
+            description: "Flag indicating whether this is the default shipping address."
 
       - name: airbyte_shipping_details
         description: "shipping_details, Incremental Append on address_id."
@@ -67,6 +76,33 @@ sources:
           freshness:
             warn_after: {count: 3, period: day}
             error_after: {count: 7, period: day}
+        columns:
+          - name: address_id
+            description: "Synthetic identifier for the address."
+          - name: street_address
+            description: "Physical street address (PII: Restricted)."
+            policy_tags:
+              - "projects/data-engineering-i1/locations/europe-west1/taxonomies/data_governance_taxonomy/policyTags/pii_restricted"
+            meta:
+              classification: "restricted_pii"
+          - name: phone
+            description: "Customer contact phone number (PII: Restricted)."
+            policy_tags:
+              - "projects/data-engineering-i1/locations/europe-west1/taxonomies/data_governance_taxonomy/policyTags/pii_restricted"
+            meta:
+              classification: "restricted_pii"
+          - name: zip
+            description: "Postal code (PII: Restricted)."
+            policy_tags:
+              - "projects/data-engineering-i1/locations/europe-west1/taxonomies/data_governance_taxonomy/policyTags/pii_restricted"
+            meta:
+              classification: "restricted_pii"
+          - name: city
+            description: "City name."
+          - name: state
+            description: "State or administrative region."
+          - name: country
+            description: "Country code/name (low risk, used downstream in silver)."
 
       - name: airbyte_review
         description: "review, Incremental Append on review_id."

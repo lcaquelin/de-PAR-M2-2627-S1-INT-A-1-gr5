@@ -2,7 +2,9 @@
 # 3.3.2, downloaded unchanged). This file says only what is different:
 #   - every Airflow service runs our image (the Dockerfile next to this file);
 #   - every Airflow service gets GCLOUD_DIR, the folder of the Google login on
-#     the host, which the DAG lends read-only to the containers it starts;
+#     the host, which the DAG lends read-only to the containers it starts, the
+#     company database's name, user and password for the extractor, and the
+#     ntfy topic the failure alert is sent to (all from .env, never committed);
 #   - the scheduler and the worker get the host's Docker socket, so a task can
 #     ask the host's Docker to start one of our images.
 # Service names must match docker-compose.yaml exactly.
@@ -12,6 +14,10 @@ x-g05: &g05
   image: g05-airflow:3.3.2
   environment:
     GCLOUD_DIR: ${GCLOUD_DIR}
+    PGDATABASE: ${PGDATABASE}
+    PGUSER: ${PGUSER}
+    PGPASSWORD: ${PGPASSWORD}
+    NTFY_TOPIC: ${NTFY_TOPIC}
 
 services:
   # The worker runs the tasks: it needs the socket.

@@ -1,0 +1,51 @@
+'''
+POSTGRES OK
+
+PS C:\Documents\Pro\M2\Bootcamp\2_Data_engineering_Cloud_Infrastructure\Group_project\de-PAR-M2-2627-S1-INT-A-1-gr5> python ingestion/extract_orders.py
+tract_orders.py
+reading orders with order_id > 223222
+no new orders
+
+
+POSTGRES switched off
+
+PS C:\Documents\Pro\M2\Bootcamp\2_Data_engineering_Cloud_Infrastructure\Group_project\de-PAR-M2-2627-S1-INT-A-1-gr5> python ingestion/extract_orders.py
+reading orders with order_id > 223222
+attempt 1/5 failed: connection timeout expired
+Multiple connection attempts failed. All failures were:
+- host: 'localhost', port: '5432', hostaddr: '::1': connection timeout expired
+- host: 'localhost', port: '5432', hostaddr: '127.0.0.1': connection timeout expired
+  retrying in 2 s
+attempt 2/5 failed: connection timeout expired
+Multiple connection attempts failed. All failures were:
+- host: 'localhost', port: '5432', hostaddr: '::1': connection timeout expired
+- host: 'localhost', port: '5432', hostaddr: '127.0.0.1': connection timeout expired
+  retrying in 4 s
+attempt 3/5 failed: connection timeout expired
+Multiple connection attempts failed. All failures were:
+- host: 'localhost', port: '5432', hostaddr: '::1': connection timeout expired
+- host: 'localhost', port: '5432', hostaddr: '127.0.0.1': connection timeout expired
+  retrying in 8 s
+attempt 4/5 failed: connection timeout expired
+Multiple connection attempts failed. All failures were:
+- host: 'localhost', port: '5432', hostaddr: '::1': connection timeout expired
+- host: 'localhost', port: '5432', hostaddr: '127.0.0.1': connection timeout expired
+  retrying in 16 s
+attempt 5/5 failed, giving up
+Traceback (most recent call last):
+  File "C:\Documents\Pro\M2\Bootcamp\2_Data_engineering_Cloud_Infrastructure\Group_project\de-PAR-M2-2627-S1-INT-A-1-gr5\ingestion\extract_orders.py", line 134, in <module>
+    main()
+    ~~~~^^
+  File "C:\Documents\Pro\M2\Bootcamp\2_Data_engineering_Cloud_Infrastructure\Group_project\de-PAR-M2-2627-S1-INT-A-1-gr5\ingestion\extract_orders.py", line 119, in main
+    with connect_with_retry() as conn, conn.cursor() as cur:
+         ~~~~~~~~~~~~~~~~~~^^
+  File "C:\Documents\Pro\M2\Bootcamp\2_Data_engineering_Cloud_Infrastructure\Group_project\de-PAR-M2-2627-S1-INT-A-1-gr5\ingestion\extract_orders.py", line 70, in connect_with_retry
+    return psycopg.connect(**CONNECTION, connect_timeout=CONNECT_TIMEOUT_SECONDS)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\lilid\AppData\Local\Programs\Python\Python313\Lib\site-packages\psycopg\connection.py", line 134, in connect
+    raise new_ex.with_traceback(None)
+psycopg.errors.ConnectionTimeout: connection timeout expired
+Multiple connection attempts failed. All failures were:
+- host: 'localhost', port: '5432', hostaddr: '::1': connection timeout expired
+- host: 'localhost', port: '5432', hostaddr: '127.0.0.1': connection timeout expired
+'''

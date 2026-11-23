@@ -1,0 +1,8 @@
+
+# dbt build output and installed packages
+target/
+dbt_packages/
+logs/
+.env
+# Anonymous id dbt writes next to profiles.yml
+.user.yml

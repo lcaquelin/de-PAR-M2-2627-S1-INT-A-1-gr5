@@ -1,0 +1,39 @@
+# dbt project of group 5: silver and gold, built from the bronze layer.
+name: 'marketplace'
+version: '1.0.0'
+
+# The connection settings are in profiles.yml, in this folder.
+profile: 'marketplace'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+# Folders removed by `dbt clean`.
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# The last order of the legacy export (docs/data-dictionary.md: 222,644
+# orders). Orders up to this id are the history, where every order has a twin
+# (models/intermediate/int_orders_without_twins.sql); later ones have none.
+vars:
+  last_history_order_id: 222644
+
+# Where each layer lands (ADR-0001) and how it is stored (ADR-0005):
+# staging and intermediate models are views in g05_silver, marts are tables in
+# g05_gold. Nothing is written into g05_bronze.
+models:
+  marketplace:
+    staging:
+      +schema: silver
+      +materialized: view
+    intermediate:
+      +schema: silver
+      +materialized: view
+    marts:
+      +schema: gold
+      +materialized: table

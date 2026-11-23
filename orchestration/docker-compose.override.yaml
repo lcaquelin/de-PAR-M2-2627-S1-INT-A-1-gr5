@@ -1,0 +1,32 @@
+# Merged by Compose on top of docker-compose.yaml (Airflow's own quick-start,
+# 3.3.2, downloaded unchanged). This file says only what is different:
+#   - every Airflow service runs our image (the Dockerfile next to this file);
+#   - every Airflow service gets GCLOUD_DIR, the folder of the Google login on
+#     the host, which the DAG lends read-only to the containers it starts;
+#   - the scheduler and the worker get the host's Docker socket, so a task can
+#     ask the host's Docker to start one of our images.
+# Service names must match docker-compose.yaml exactly.
+
+x-g05: &g05
+  build: .
+  image: g05-airflow:3.3.2
+  environment:
+    GCLOUD_DIR: ${GCLOUD_DIR}
+
+services:
+  # The worker runs the tasks: it needs the socket.
+  airflow-worker:
+    <<: *g05
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  # `airflow dags test` runs tasks inside the scheduler: it needs it too.
+  airflow-scheduler:
+    <<: *g05
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  airflow-dag-processor: *g05
+  airflow-apiserver: *g05
+  airflow-triggerer: *g05
+  airflow-init: *g05

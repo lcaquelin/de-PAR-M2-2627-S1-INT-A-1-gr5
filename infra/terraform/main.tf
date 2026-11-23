@@ -2,7 +2,7 @@
 # lifecycle rules (the same as infra/lifecycle.json) move its objects to
 # colder storage classes as they age.
 resource "google_storage_bucket" "bronze" {
-  name                        = "data-engineering-i1-${var.group}"
+  name                        = "${var.project_id}-${var.group}"
   location                    = "EUROPE-WEST1"
   storage_class               = "STANDARD"
   uniform_bucket_level_access = true
@@ -55,16 +55,40 @@ resource "google_storage_bucket" "bronze" {
   }
 }
 
-# The dataset of external tables over the files in bronze/, which dbt reads
-# as its sources. The tables are created by
-# warehouse/00_bronze_airbyte_external.sql, not by Terraform.
+# Terraform declares the datasets below, not the tables in them.
+
+# Bronze as BigQuery sees it: external tables over the files in bronze/,
+# which dbt reads as its sources. The tables of lesson 2 were made by hand;
+# the connector's are created by warehouse/00_bronze_airbyte_external.sql.
 resource "google_bigquery_dataset" "bronze" {
   dataset_id  = "${var.group}_bronze"
   location    = "europe-west1"
-  description = "Group 5 bronze: external tables over gs://data-engineering-i1-${var.group}/bronze"
+  description = "Group 5 bronze: external tables over gs://${var.project_id}-${var.group}/bronze"
 
   labels = {
     group = var.group
     layer = "bronze"
   }
+}
+
+# The three datasets below were made outside Terraform in lessons 4 and 5,
+# and are adopted as they are: no description and no labels.
+
+# The working set, loaded into native tables partitioned by day (lesson 4,
+# warehouse/01_native_tables.sql).
+resource "google_bigquery_dataset" "warehouse" {
+  dataset_id = "${var.group}_warehouse"
+  location   = "europe-west1"
+}
+
+# Silver: the staging and intermediate views built by dbt (lesson 5).
+resource "google_bigquery_dataset" "silver" {
+  dataset_id = "${var.group}_silver"
+  location   = "europe-west1"
+}
+
+# Gold: the star schema tables built by dbt (lesson 5).
+resource "google_bigquery_dataset" "gold" {
+  dataset_id = "${var.group}_gold"
+  location   = "europe-west1"
 }

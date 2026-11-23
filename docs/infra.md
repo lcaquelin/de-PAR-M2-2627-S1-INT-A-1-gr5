@@ -1,8 +1,9 @@
 # Infrastructure as code
 
-Everything lessons 2 to 5 created outside Terraform is declared in
-`infra/terraform/` and adopted with import blocks, not recreated. On
-2026-11-23, `terraform plan` printed, for the five resources below:
+The bucket and the four datasets that lessons 2 to 5 created outside
+Terraform are declared in `infra/terraform/` and adopted with import blocks,
+not recreated. What is not declared, and why, is listed below. On 2026-11-23,
+`terraform plan` printed, for the five declared resources:
 
 ```text
 No changes. Your infrastructure matches the configuration.

@@ -6,9 +6,9 @@
   by Louise Caquelin
 - **Lesson:** L08
 
-Completed in pull request #7 before its first review: the options, the
-criteria, and the answers to who can read the bucket and what losing the state
-would cost. The decision itself is unchanged.
+This ADR first reached `main` without a review. Pull request #7 completes
+it: the options, the criteria, and the answers to who can read the bucket and
+what losing the state would cost. The decision itself is unchanged.
 
 ## Context
 
@@ -34,7 +34,7 @@ The facts that matter:
 
 | Option | Buys you | Costs you |
 |---|---|---|
-| Local state, a `terraform.tfstate` file on one laptop | Nothing to set up | Only that laptop can plan or apply; the only copy is one disk failure from lost; it sits in the repository folder, one `git add` from being committed |
+| Local state, a `terraform.tfstate` file on one laptop | Nothing to set up | Only that laptop can plan or apply; the only copy is one disk failure from lost; it sits in the repository folder, kept out of git by `.gitignore` alone |
 | A Cloud Storage bucket, through the `gcs` backend (chosen) | Every member reads and writes the same state with their own Google login; a lock object stops two runs at once; object versioning keeps every past state | A bucket made by hand that Terraform cannot manage, since its state would live inside it; anyone with a role on the shared project can read it |
 | Terraform Cloud | Locking, run history and policies, run for us | An account per member and a token to keep; our state, with members' email addresses, on a third party's platform; one more tool for five resources |
 

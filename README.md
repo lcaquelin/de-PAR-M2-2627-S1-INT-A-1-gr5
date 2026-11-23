@@ -73,7 +73,7 @@ infra/               from L08
 Every job ships as an image on Docker Hub, public (ADR-0006). A new teammate
 needs nothing but Docker Desktop: no Python, no dbt, no library. The commands
 are the same in PowerShell (Windows) and in the Terminal (macOS), except the
-login path in step 3.
+login path in step 3 and the first line of step 5.
 
 | Image | What it runs | Python |
 |---|---|---|

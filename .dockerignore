@@ -23,7 +23,7 @@
 
 # 3. Let back in the dbt project, for the dbt runner image.
 !transform/
-
+!transform/**
 # 4. Inside what was let back in, exclude again what must never be in an image:
 #    secrets, virtual environments, and what Python and dbt build locally.
 #    These lines come last, so they win over the exceptions above.

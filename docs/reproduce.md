@@ -5,7 +5,9 @@ pulled back from Docker Hub by its tag, is the same image (same digest) and
 runs the same job to the same result.
 
 - **Image:** `louisec13012/g05-dbt:a77856d`, built from `transform/Dockerfile`
-  at commit `a77856d` (tags and registry: ADR-0006).
+  at commit `a77856d` (tags and registry: ADR-0006). The tag was deleted from
+  Docker Hub on 2026-11-23; its image, manifest `sha256:3848b120...`, is still
+  served as the `amd64` version of `34c1620` (section "Retention").
 - **Job:** `dbt build`, the whole dbt project: 14 models and 51 tests.
 - **Machine:** Louise's PC, Windows with Docker Desktop (WSL 2), on
   2026-11-22. dbt prints its times in UTC; Paris is UTC+1.
@@ -502,15 +504,15 @@ PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> gcloud storage du --summarize gs://data
 
 Every pushed image, with the digest to roll back to (ADR-0006).
 
-| Image | Tag (commit) | Processors | Pushed | Digest |
-|---|---|---|---|---|
-| `louisec13012/g05-dbt` | `a77856d` | amd64 | 2026-11-22 | `sha256:e01c6a4e8802d5704af02bbd0b7d7e3c1236536c26ac9cf1542eb75392a4d828` |
-| `louisec13012/g05-ingestion` | `3f5507b` | amd64 | 2026-11-22 | `sha256:07923a3efa135fbc4cc4fef570a34d703bbd77aca6728b2f503aab3cd505169e` |
-| `louisec13012/g05-dbt` | `34c1620` | amd64, arm64 | 2026-11-22 | `sha256:d9d663b7a6e7b77ebe09354a0fb7ff06d971db177017adec3cffc714170cf90c` |
-| `louisec13012/g05-ingestion` | `34c1620` | amd64, arm64 | 2026-11-22 | `sha256:349e3432a7376d55cf347f7abcd3bcec43f9b5115cb5531dbd3f281c7746fef6` |
+| Image | Tag (commit) | Processors | Pushed | Digest | On Docker Hub |
+|---|---|---|---|---|---|
+| `louisec13012/g05-dbt` | `a77856d` | amd64 | 2026-11-22 | `sha256:e01c6a4e8802d5704af02bbd0b7d7e3c1236536c26ac9cf1542eb75392a4d828` | deleted 2026-11-23: same image as the `amd64` version of `34c1620` |
+| `louisec13012/g05-ingestion` | `3f5507b` | amd64 | 2026-11-22 | `sha256:07923a3efa135fbc4cc4fef570a34d703bbd77aca6728b2f503aab3cd505169e` | deleted 2026-11-23: same image as the `amd64` version of `34c1620` |
+| `louisec13012/g05-dbt` | `34c1620` | amd64, arm64 | 2026-11-22 | `sha256:d9d663b7a6e7b77ebe09354a0fb7ff06d971db177017adec3cffc714170cf90c` | in use |
+| `louisec13012/g05-ingestion` | `34c1620` | amd64, arm64 | 2026-11-22 | `sha256:349e3432a7376d55cf347f7abcd3bcec43f9b5115cb5531dbd3f281c7746fef6` | in use |
 
-The `34c1620` images are the ones in use; the two above them are kept for
-rollback and as evidence (ADR-0006).
+The `34c1620` images are the ones in use, and the only ones left on Docker Hub
+(section "Retention").
 
 ## The ingestion image: build, checks and push
 
@@ -1341,11 +1343,8 @@ IMAGE   ID             DISK USAGE   CONTENT SIZE   EXTRA
 On Docker Hub, the tags of both repositories, listed through Docker Hub's
 public API on 2026-11-22, before the rebuild for both processors. Each
 repository held one tag, with the digest its push printed, and `latest` exists
-in neither. The rebuild added `34c1620` to each (Pushes); the earlier tag stays
-as the rollback target. Under ADR-0006 nothing on Docker Hub is due for
-deletion yet: a tag goes once two newer tags of the same image have been
-pushed, unless this page cites it as evidence, and evidence tags go once the
-marks are published.
+in neither. The rebuild then added `34c1620` to each (Pushes), and the earlier
+tags were deleted the next day (below).
 
 ```text
 PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> (Invoke-RestMethod "https://hub.docker.com/v2/namespaces/louisec13012/repositories/g05-dbt/tags").results | Select-Object name, digest, last_updated
@@ -1364,7 +1363,8 @@ name    digest                                                                  
 
 On Louise's PC, after the rebuild, the same rule for local copies ("only the
 images in use are kept"): the earlier tags removed with `docker rmi`, which
-removes the local copy only; Docker Hub keeps them. Her prompt is shortened to
+removes the local copy only; Docker Hub still held them that day. Her prompt
+is shortened to
 `PS C:\...>`.
 
 ```text
@@ -1385,4 +1385,66 @@ PS C:\...> docker images --filter "reference=louisec13012/*"
 IMAGE                                ID             DISK USAGE   CONTENT SIZE   EXTRA
 louisec13012/g05-dbt:34c1620         d9d663b7a6e7        2.7GB          570MB
 louisec13012/g05-ingestion:34c1620   349e3432a737       1.43GB          322MB
+```
+
+On Docker Hub, on 2026-11-23, the superseded tags deleted. ADR-0006 deletes at
+once a tag whose content is entirely in a newer tag: `a77856d` and `3f5507b`
+hold a single version, `amd64`, and it is the one inside `34c1620` (manifests
+`sha256:3848b120...` for dbt and `sha256:5fb1b041...` for ingestion, in the
+section "Both processors"). Going back to them would run the same image.
+
+The tags before the deletion, through Docker Hub's public API:
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> (Invoke-RestMethod "https://hub.docker.com/v2/namespaces/louisec13012/repositories/g05-dbt/tags").results | Select-Object name, digest, last_updated
+
+name    digest                                                                  last_updated
+----    ------                                                                  ------------
+34c1620 sha256:d9d663b7a6e7b77ebe09354a0fb7ff06d971db177017adec3cffc714170cf90c 2026-11-22T20:33:07.210538Z
+a77856d sha256:e01c6a4e8802d5704af02bbd0b7d7e3c1236536c26ac9cf1542eb75392a4d828 2026-11-22T18:33:48.88559Z
+
+
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> (Invoke-RestMethod "https://hub.docker.com/v2/namespaces/louisec13012/repositories/g05-ingestion/tags").results | Select-Object name, digest, last_updated
+
+name    digest                                                                  last_updated
+----    ------                                                                  ------------
+34c1620 sha256:349e3432a7376d55cf347f7abcd3bcec43f9b5115cb5531dbd3f281c7746fef6 2026-11-22T20:35:23.301623Z
+3f5507b sha256:07923a3efa135fbc4cc4fef570a34d703bbd77aca6728b2f503aab3cd505169e 2026-11-22T19:39:39.416708Z
+
+```
+
+The two tags were then deleted in Docker Hub's web interface (Tags tab of each
+repository, which the brief allows for Docker Hub). The tags after the
+deletion:
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> (Invoke-RestMethod "https://hub.docker.com/v2/namespaces/louisec13012/repositories/g05-dbt/tags").results | Select-Object name, digest, last_updated
+
+name    digest                                                                  last_updated
+----    ------                                                                  ------------
+34c1620 sha256:d9d663b7a6e7b77ebe09354a0fb7ff06d971db177017adec3cffc714170cf90c 2026-11-22T20:33:07.210538Z
+
+
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> (Invoke-RestMethod "https://hub.docker.com/v2/namespaces/louisec13012/repositories/g05-ingestion/tags").results | Select-Object name, digest, last_updated
+
+name    digest                                                                  last_updated
+----    ------                                                                  ------------
+34c1620 sha256:349e3432a7376d55cf347f7abcd3bcec43f9b5115cb5531dbd3f281c7746fef6 2026-11-22T20:35:23.301623Z
+
+
+```
+
+And the proof that no image was lost: both `amd64` manifests are still served,
+as part of `34c1620`.
+
+```text
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker buildx imagetools inspect louisec13012/g05-dbt@sha256:3848b1209c5a21d7cf781a402938b58910b9c2da2b7648a324fd25f580d3efe4
+
+Name:      docker.io/louisec13012/g05-dbt@sha256:3848b1209c5a21d7cf781a402938b58910b9c2da2b7648a324fd25f580d3efe4
+MediaType: application/vnd.oci.image.manifest.v1+json
+Digest:    sha256:3848b1209c5a21d7cf781a402938b58910b9c2da2b7648a324fd25f580d3efe4
+PS C:\...\de-PAR-M2-2627-S1-INT-A-1-gr5> docker buildx imagetools inspect louisec13012/g05-ingestion@sha256:5fb1b0419bc7b7d5cb44ed93229419b0fc9522ddb108aefa1e07f36af1cf0de8
+Name:      docker.io/louisec13012/g05-ingestion@sha256:5fb1b0419bc7b7d5cb44ed93229419b0fc9522ddb108aefa1e07f36af1cf0de8
+MediaType: application/vnd.oci.image.manifest.v1+json
+Digest:    sha256:5fb1b0419bc7b7d5cb44ed93229419b0fc9522ddb108aefa1e07f36af1cf0de8
 ```

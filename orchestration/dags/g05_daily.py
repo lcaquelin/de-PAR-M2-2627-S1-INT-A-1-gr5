@@ -167,6 +167,11 @@ with DAG(
         task_id="dbt_build",
         image=DBT_IMAGE,
         command=["build"],
+        # One build at a time, across all runs. max_active_runs above does not
+        # bind a back-fill, which has its own limit (10 by default): on
+        # 2026-11-24 a back-fill of seven days queued seven builds of the same
+        # gold tables at once.
+        max_active_tis_per_dag=1,
         environment=GOOGLE_ENV,
         **CONTAINER,
     )

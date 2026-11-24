@@ -49,3 +49,31 @@ delete the bucket.
   - rely on soft delete (7 days, on by default) to recover deleted objects.
 - **To raise with the teaching team:** a project per group, or a group-scoped
   role, would let each group protect its own bronze.
+
+---
+
+# Access to the BigQuery Data Warehouse & Column Security
+
+Project: `data-engineering-i1`  
+Evaluated for Governance & Access Control.
+
+## Data Catalog Taxonomies & Policy Tags
+
+| Taxonomy | Policy Tag | Display Name | IAM Fine-Grained Reader (`roles/datacatalog.categoryFineGrainedReader`) | Purpose |
+|---|---|---|---|---|
+| `data_governance_taxonomy` | `pii_restricted` | PII Restricted | Lead Data Engineer / Compliance Admin | Restricts direct access to plain-text phone numbers, precise addresses, and raw IDs |
+| `data_governance_taxonomy` | `confidential` | Confidential Financial | Financial Ops Service Account | Restricts payment metadata and sensitive transaction details |
+
+## Warehouse Dataset Access Bindings
+
+| Principal | Role | Dataset / Resource Scope | Why |
+|---|---|---|---|
+| `group-05-engineers` | `roles/bigquery.admin` | `dbt_staging`, `dbt_silver`, `dbt_gold` | Pipeline development, model maintenance, and dbt execution |
+| `serviceAccount:dbt-runner@...` | `roles/bigquery.dataEditor`, `roles/bigquery.jobUser` | All Group 5 BigQuery Datasets | Automated transformation runner |
+| `analysts@data-engineering-i1...` | `roles/bigquery.dataViewer` | `dbt_gold` | Read access to aggregated gold marts; denied column access to `pii_restricted` columns |
+| `bi-reporting-sa@...` | `roles/bigquery.dataViewer` | `dbt_gold` (views only) | Read-only reporting access with masked or tokenized identifiers |
+
+## Column-Level Access Enforcement
+
+1. **Deny by Default:** When BigQuery columns are tagged with `pii_restricted`, users with generic `roles/bigquery.dataViewer` or `roles/bigquery.user` receive an access denied error (`Access Denied: Table ... User does not have permission to access policy tag ...`) if they attempt `SELECT phone, shipping_address`.
+2. **Authorized Views & Marts:** Downstream BI dashboards and analysts query gold dimension and fact views where sensitive fields are either hashed (`SHA256`) or excluded entirely.

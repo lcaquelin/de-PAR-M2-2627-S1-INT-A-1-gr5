@@ -16,7 +16,7 @@ line with the GDPR.
 
 ## Target architecture
 
-Status at L06: **bronze is built and fed by three roads**: a connector, a
+Status at L08: **bronze is built and fed by three roads**: a connector, a
 hand-written extractor and a stream consumer. **The working set is loaded into
 native BigQuery tables** (`g05_warehouse`), partitioned by day, with a
 materialised view for daily demand and a cap on every query
@@ -29,7 +29,10 @@ builds it. The L02 hand landing (`land_export.py`) was a
 one-off: its files stay in `bronze/<table>/`. **Both jobs are packaged as
 images** on Docker Hub (L06), pinned and tagged by commit, and the dbt image
 was reproduced from nothing ([reproduce.md](reproduce.md)); nothing runs the
-images on a schedule yet (L07).
+images on a schedule yet (L07). **The bucket and the four datasets are
+declared in Terraform** (`infra/terraform/`, L08), adopted as they were
+rather than recreated: `terraform plan` prints `No changes`, and the state
+is shared in a versioned bucket ([infra.md](infra.md)).
 
 ```mermaid
 flowchart LR
@@ -73,8 +76,16 @@ flowchart LR
   wh --> analysts
   gold --> analysts[Analysts<br/>reports]
   gold --> ml[ML team<br/>fct_daily_demand]
+  subgraph iac[Terraform, L08]
+    tf[infra/terraform/<br/>1 bucket, 4 datasets, adopted<br/>plan: No changes]
+    tfstate[(State<br/>gs://data-engineering-i1-g05-tfstate<br/>versioned, made by hand once)]
+  end
+
   img_ingest -. "packages" .-> ingestion
   img_dbt -. "runs dbt build" .-> silver
+  tf -. "declares" .-> gcs
+  tf -. "declares" .-> bq
+  tf --- tfstate
 ```
 
 Who can read bronze: every viewer of the shared class project, not only
@@ -83,8 +94,8 @@ group 5 ([infra/iam.md](../infra/iam.md)). Layout decided in
 [data dictionary](data-dictionary.md), cost in [costs.md](costs.md).
 
 Decided in [ADR-0001](adr/0001-target-architecture.md). Containers were added
-in L06; orchestration (L07) and Terraform (L08) are added to this diagram as
-they are built.
+in L06 and Terraform in L08; orchestration (L07) is added to this diagram when
+it is built.
 
 ## Layers
 
@@ -104,6 +115,7 @@ they are built.
 | [0004](adr/0004-warehouse-pricing.md) | BigQuery on demand, capped at 50 MiB per query; no capacity commitment | proposed |
 | [0005](adr/0005-materialisations.md) | Staging and intermediate models as views, marts as tables | proposed |
 | [0006](adr/0006-image-tags.md) | Public images on Docker Hub, tagged with the commit SHA; rollback by digest, retention of the tag in use and the one before | proposed |
+| [0008](adr/0008-remote-state.md) | Terraform state in a versioned Cloud Storage bucket, shared by the four members with their own Google login | accepted |
 
 ## Change log
 
@@ -115,3 +127,4 @@ they are built.
 | L04 | The working set (`orders`, `order_items`, `product`) loaded from the Airbyte road into native tables in `g05_warehouse`, partitioned by day; `mv_daily_demand`; a 50 MiB cap per query. Measured in [warehouse-tuning.md](warehouse-tuning.md), pricing in ADR-0004, runbook in [runbooks/slow-query.md](runbooks/slow-query.md) |
 | L05 | Silver and gold built by dbt in `transform/`, from the Airbyte road: staging views in `g05_silver`, star schema in `g05_gold`, the twin orders of the history removed, a country per buyer from the default address, ratings aggregated per product. 51 tests, freshness thresholds, acceptance criteria in [acceptance-criteria.md](acceptance-criteria.md), lineage in [lineage.md](lineage.md), materialisations in ADR-0005 |
 | L06 | Both jobs packaged as images, built from the repository root behind an allowlist `.dockerignore`: `ingestion/Dockerfile` (Python 3.14 and the platform machine's library versions) and `transform/Dockerfile` (Python 3.12, dbt 1.12.7), with pinned base images and dependencies, a non-root user and no secret. Built for Intel and Apple Silicon processors (`linux/amd64`, `linux/arm64`) and pushed to Docker Hub, public, tagged by commit; the dbt image deleted, pulled back and rerun with the same result and digest ([reproduce.md](reproduce.md)); tags, rollback and retention in ADR-0006; installation notes in the README |
+| L08 | The bucket and the four datasets (`g05_bronze`, `g05_warehouse`, `g05_silver`, `g05_gold`) declared in `infra/terraform/` and adopted with import blocks, not recreated; `terraform plan` prints `No changes` for all five. State in `gs://data-engineering-i1-g05-tfstate`, versioned (ADR-0008). A drift made by hand, caught by `plan` and overwritten; `fmt` and `validate` checked on every pull request that touches `infra/`. What is declared, what is not and why, in [infra.md](infra.md) |

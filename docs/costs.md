@@ -220,9 +220,13 @@ exact case under "what would change our mind".
 
 **How the after was taken, and its limits.** The full `dbt build` of
 2026-11-24 21:58 UTC stopped before these nodes: the test
-`accepted_range` on `stg_order_items.quantity` failed on one new order line
+`accepted_range` on `stg_order_items.quantity` failed on one order line
 (order 225922, quantity −50), so dbt skipped everything downstream, as it
-should. We did not bypass the test to write that line into gold. The model and
+should. That line was not data from the shop: it came from
+`bronze/airbyte/order_items/zz_l07_firedrill_poison.parquet`, a file written
+on purpose at 21:38 UTC for a lesson 7 fire drill and deleted afterwards (it
+is still in the bucket's soft delete). The test stopped the poison, which is
+what the drill checks; we did not bypass it to write that line into gold. The model and
 its three tests were built with `dbt build --select int_orders_without_twins`,
 and `fct_order_items` was measured by running its compiled `SELECT` once,
 without writing the table (a `CREATE TABLE AS SELECT` bills the bytes its

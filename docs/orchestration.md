@@ -95,6 +95,10 @@ source_freshness failed for 2026-09-20 after 3 tries.
 Docker container failed: {'StatusCode': 1}
 ```
 
+**Received.** On 2026-11-25, Dhia's phone showed the eight notifications sent
+on 2026-11-24, from 22:45 to 23:07 UTC: the gate drill's, then one per
+back-fill run (below).
+
 ## Runs
 
 | Run | Kind | Day covered | Result |
@@ -219,6 +223,11 @@ the first: the rerun was harmless, which is what the mechanism is for.
   not touched: it stayed as the scheduled run of 21:32 left it.
 
 ## Known limits
+
+- **One cause, one alert per day.** The alert is per failed task, and a
+  back-fill makes one run per day: on 2026-11-24 the seven back-fill builds
+  failed on the same table and sent seven notifications in three minutes
+  (23:04 to 23:07 UTC). Back-fill one day first, then the rest of the range.
 
 - **Development and the schedule share the same datasets.** A member's dbt run
   writes to `g05_silver` and `g05_gold`, where the scheduled build writes

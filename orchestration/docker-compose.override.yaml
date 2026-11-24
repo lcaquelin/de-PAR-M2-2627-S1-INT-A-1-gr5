@@ -20,9 +20,20 @@ x-g05: &g05
     NTFY_TOPIC: ${NTFY_TOPIC}
 
 services:
-  # The worker runs the tasks: it needs the socket.
+  # The worker runs the tasks: it needs the socket. Two task slots, not the
+  # default sixteen: one DAG with one run at a time never needs more, and on a
+  # laptop that also runs Airbyte and the company stack, sixteen pre-started
+  # processes ran Docker out of memory (a worker process was killed with
+  # SIGKILL on 2026-11-24 and a queued task was lost).
   airflow-worker:
     <<: *g05
+    environment:
+      GCLOUD_DIR: ${GCLOUD_DIR}
+      PGDATABASE: ${PGDATABASE}
+      PGUSER: ${PGUSER}
+      PGPASSWORD: ${PGPASSWORD}
+      NTFY_TOPIC: ${NTFY_TOPIC}
+      AIRFLOW__CELERY__WORKER_CONCURRENCY: "2"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
 
@@ -34,5 +45,13 @@ services:
 
   airflow-dag-processor: *g05
   airflow-apiserver: *g05
-  airflow-triggerer: *g05
   airflow-init: *g05
+
+  # The triggerer runs deferrable tasks (sensors that wait without holding a
+  # worker slot). Our DAG has none: DockerOperator waits for its container. On
+  # 2026-11-24 it grew to 5.1 GiB and 555 % CPU with nothing to run, starving
+  # the worker. Off by default; `docker compose --profile triggerer up -d`
+  # starts it if a deferrable task is ever added.
+  airflow-triggerer:
+    <<: *g05
+    profiles: ["triggerer"]

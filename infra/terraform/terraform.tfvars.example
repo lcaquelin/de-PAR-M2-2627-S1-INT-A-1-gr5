@@ -1,0 +1,4 @@
+# Copy this file to terraform.tfvars (git ignores it), then run terraform plan.
+# These are group 5's values; neither is a secret.
+project_id = "data-engineering-i1"
+group      = "g05"

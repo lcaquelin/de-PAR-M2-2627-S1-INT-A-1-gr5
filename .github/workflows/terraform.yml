@@ -1,0 +1,38 @@
+# Checks the Terraform files on every pull request that touches infra/.
+# The job needs no cloud access and holds no key: init -backend=false sets up
+# the provider without reaching the state bucket. plan stays on the members'
+# machines, where their own login already works.
+name: terraform
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/terraform.yml"
+
+# The job only reads the repository.
+permissions:
+  contents: read
+
+jobs:
+  fmt-and-validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v7
+
+      # The version the members run locally (terraform -version, 2026-11-23).
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.2"
+
+      # Fails if a file is not formatted the way terraform fmt would write it.
+      - run: terraform fmt -check -recursive
+
+      # Downloads the provider pinned by .terraform.lock.hcl, without the backend.
+      - run: terraform init -backend=false
+
+      # Checks the files are a valid configuration, without reaching the cloud.
+      - run: terraform validate

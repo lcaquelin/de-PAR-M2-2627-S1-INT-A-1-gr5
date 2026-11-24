@@ -1,0 +1,55 @@
+# Every library inside the image louisec13012/g05-ingestion:34c1620, at its
+# exact version: the output of pip freeze in that image, identical on amd64
+# and arm64 (2026-11-22). The Dockerfile installs requirements.txt within
+# these versions, so a rebuild installs exactly them, the dependencies of the
+# dependencies included.
+#
+# To upgrade a library: change its version in requirements.txt and here,
+# build the image, check the jobs, then replace the list below with the new
+# image's pip freeze.
+arrow==1.4.0
+attrs==26.1.0
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.2
+confluent-kafka==2.16.1
+cryptography==50.0.2
+fqdn==1.6.0
+google-api-core==2.44.0
+google-auth==2.63.1
+google-cloud-core==2.8.0
+google-cloud-storage==3.17.1
+google-crc32c==1.9.0
+google-resumable-media==2.11.0
+googleapis-common-protos==1.76.0
+idna==3.20
+isoduration==20.11.0
+jsonpointer==3.12
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+lark==1.3.1
+numpy==2.5.3
+opentelemetry-api==1.45.2
+pandas==3.0.6
+proto-plus==1.29.0
+protobuf==7.36.2
+psycopg==3.3.8
+psycopg-binary==3.3.8
+pyarrow==25.0.1
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+pycparser==3.12
+python-dateutil==4.0.0
+python-dotenv==1.2.4
+referencing==0.37.0
+requests==2.34.2
+rfc3339-validator==0.1.4
+rfc3986-validator==0.1.1
+rfc3987-syntax==1.1.0
+rpds-py==2026.9.1
+six==1.17.0
+typing_extensions==4.16.0
+tzdata==2026.6
+uri-template==1.3.0
+urllib3==2.8.0
+webcolors==25.10.0

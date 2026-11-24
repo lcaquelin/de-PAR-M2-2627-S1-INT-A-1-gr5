@@ -77,9 +77,12 @@ terraform plan
 - **Tables and views.** Terraform declares the datasets only. dbt builds silver
   and gold (`transform/`); the external tables of `g05_bronze` and the tables
   of `g05_warehouse` come from lesson 2, by hand, and from `warehouse/*.sql`.
-- **Labels.** Declared as they were on each resource. The keys differ between
-  the bucket (`team`) and `g05_bronze` (`group`), and the other datasets have
-  none: lesson 9 sets the group's convention.
+- **Labels on what Terraform does not declare.** Since lesson 9 every declared
+  resource carries the convention: `group` and `managed_by` from the provider's
+  `default_labels`, `layer` on each resource ([docs/costs.md](costs.md)). The
+  state bucket, the tables inside the datasets and the BigQuery jobs carry
+  none of it: a dataset's labels do not pass to its tables, nor to the
+  queries that read them.
 - **An absent description.** The drift test below showed that Terraform cannot
   remove a description. `g05_silver` and `g05_gold` have none in the code: a
   description added to them by hand would show in `plan`, but an `apply` would

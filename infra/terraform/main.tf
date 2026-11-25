@@ -8,13 +8,17 @@ resource "google_storage_bucket" "bronze" {
   uniform_bucket_level_access = true
   force_destroy               = false
 
-  # The labels as they are on the live bucket. Lesson 9 sets the group's
-  # labelling convention.
+  # group and managed_by come from the provider (providers.tf). The labels of
+  # lesson 2 (team, environment, lesson, pipeline) are kept as they were set:
+  # they are not part of the convention and attribute nothing, but removing
+  # them is not needed to make the bucket attributable. Cost reports group by
+  # group, never by team.
   labels = {
+    layer       = "bronze"
+    team        = var.group
     environment = "prod"
     lesson      = "l02"
     pipeline    = "clickstream"
-    team        = var.group
   }
 
   soft_delete_policy {
@@ -65,14 +69,16 @@ resource "google_bigquery_dataset" "bronze" {
   location    = "europe-west1"
   description = "Group 5 bronze: external tables over gs://${var.project_id}-${var.group}/bronze"
 
+  # group comes from the provider, as on every resource: one key name for
+  # one meaning, or a GROUP BY on the bill splits the group in two.
   labels = {
-    group = var.group
     layer = "bronze"
   }
 }
 
 # The three datasets below were made outside Terraform in lessons 4 and 5,
-# and are adopted as they were: no labels, and no description.
+# and were adopted as they were, without labels; lesson 9 gives them the
+# convention. Silver and gold still have no description.
 
 # The working set, loaded into native tables partitioned by day (lesson 4,
 # warehouse/01_native_tables.sql). Unlike silver and gold, it now has a
@@ -83,16 +89,28 @@ resource "google_bigquery_dataset" "warehouse" {
   dataset_id  = "${var.group}_warehouse"
   location    = "europe-west1"
   description = "Lesson 4 warehouse: native tables, partitioned by day. Managed by Terraform in infra/terraform."
+
+  labels = {
+    layer = "warehouse"
+  }
 }
 
 # Silver: the staging and intermediate views built by dbt (lesson 5).
 resource "google_bigquery_dataset" "silver" {
   dataset_id = "${var.group}_silver"
   location   = "europe-west1"
+
+  labels = {
+    layer = "silver"
+  }
 }
 
 # Gold: the star schema tables built by dbt (lesson 5).
 resource "google_bigquery_dataset" "gold" {
   dataset_id = "${var.group}_gold"
   location   = "europe-west1"
+
+  labels = {
+    layer = "gold"
+  }
 }

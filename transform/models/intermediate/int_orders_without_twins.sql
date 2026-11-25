@@ -1,5 +1,11 @@
 -- Orders without their twins. GRAIN: order_id.
 --
+-- A table, unlike the other intermediate models (ADR-0005): as a view, the
+-- deduplication below ran four times per build, once for fct_order_items and
+-- once for each of its three tests (269 MiB billed out of 864 MiB on
+-- 2026-11-24). As a table it runs once. Measured in docs/costs.md (L09).
+{{ config(materialized='table') }}
+--
 -- Fixes the defect recorded in the dataset card of albert-marketplace: every
 -- order of the history appears twice. The twin has the same buyer, the same
 -- payment and the same lines, is dated 0 to 4 days later, and has its own
